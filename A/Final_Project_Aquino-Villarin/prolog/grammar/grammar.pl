@@ -1,15 +1,7 @@
 % Grammar Checker (Prolog version)
 %
-% Reads sentences from inputs/grammar/sentences.txt, checks each one
-% against a small English grammar, and writes the results to
-% output/prolog/grammar.txt.
-%
-% Run from the project folder:
-%   swipl prolog/grammar/grammar.pl
-%   swipl prolog/grammar/grammar.pl "the happy cat sleeps"
-%
-% The second form checks only the given sentence and prints the result
-% without changing the output file.
+% Checks sentences against a small English grammar. See prolog/README.md
+% for how to run it and the input and output formats.
 
 % initialization(main, main) runs main/0 once the file is loaded and
 % then halts. If main fails or throws, swipl exits with a non-zero code.
