@@ -258,7 +258,8 @@ known_name(Name, N, All) :-
 % unified with what was thrown and Recovery runs instead, so one bad
 % case becomes an ERROR line and the program carries on with the next
 % case.
-case_line(File, Text) :-
+case_line(File0, Text) :-
+    prolog_to_os_filename(File, File0),
     file_base_name(File, Base),
     file_name_extension(Name, _, Base),
     catch(( read_case(File, Case),
