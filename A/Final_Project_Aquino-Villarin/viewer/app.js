@@ -1,376 +1,77 @@
 /* ==========================================================================
-   Prolog vs. Elixir — Minimalist Interactive Showcase (Sudoku Active)
-   Verified outputs & timings sourced from output/prolog & output/elixir
+   Prolog vs. Elixir — 100% Dynamic Live Showcase Client
+   - Discovers problems, input folders, files, and runtimes from /api/project
+   - Executes real SWI-Prolog and Elixir code via /api/sudoku/solve,
+     /api/grammar/run, and /api/problem/run
+   - Auto-syncs on filesystem edits via Server-Sent Events (/api/events)
    ========================================================================== */
 
 (() => {
   'use strict';
 
   /* ------------------------------------------------------------------------
-     Verified Shared Sudoku Benchmark Dataset
+     Icons by problem type (fallback for any newly added inputs/<folder>/)
      ------------------------------------------------------------------------ */
-  const SUDOKU_CASES = [
-    {
-      id: 'easy',
-      group: 'Solvable',
-      name: 'Easy',
-      file: 'easy.txt',
-      tag: '30 clues',
-      metric: '1.2 ms',
-      accent: 'purple',
-      kind: 'unique',
-      input: [
-        [5, 3, 0, 0, 7, 0, 0, 0, 0],
-        [6, 0, 0, 1, 9, 5, 0, 0, 0],
-        [0, 9, 8, 0, 0, 0, 0, 6, 0],
-        [8, 0, 0, 0, 6, 0, 0, 0, 3],
-        [4, 0, 0, 8, 0, 3, 0, 0, 1],
-        [7, 0, 0, 0, 2, 0, 0, 0, 6],
-        [0, 6, 0, 0, 0, 0, 2, 8, 0],
-        [0, 0, 0, 4, 1, 9, 0, 0, 5],
-        [0, 0, 0, 0, 8, 0, 0, 7, 9],
-      ],
-      prolog: {
-        timeMs: 13.19,
-        status: 'PASS',
-        ok: true,
-        output: 'ok(Solution) · Unique',
-        solutions: [
-          [
-            [5, 3, 4, 6, 7, 8, 9, 1, 2],
-            [6, 7, 2, 1, 9, 5, 3, 4, 8],
-            [1, 9, 8, 3, 4, 2, 5, 6, 7],
-            [8, 5, 9, 7, 6, 1, 4, 2, 3],
-            [4, 2, 6, 8, 5, 3, 7, 9, 1],
-            [7, 1, 3, 9, 2, 4, 8, 5, 6],
-            [9, 6, 1, 5, 3, 7, 2, 8, 4],
-            [2, 8, 7, 4, 1, 9, 6, 3, 5],
-            [3, 4, 5, 2, 8, 6, 1, 7, 9],
-          ],
-        ],
-      },
-      elixir: {
-        timeMs: 1.23,
-        status: 'PASS',
-        ok: true,
-        output: '{:ok, solution} · Unique',
-        solutions: [
-          [
-            [5, 3, 4, 6, 7, 8, 9, 1, 2],
-            [6, 7, 2, 1, 9, 5, 3, 4, 8],
-            [1, 9, 8, 3, 4, 2, 5, 6, 7],
-            [8, 5, 9, 7, 6, 1, 4, 2, 3],
-            [4, 2, 6, 8, 5, 3, 7, 9, 1],
-            [7, 1, 3, 9, 2, 4, 8, 5, 6],
-            [9, 6, 1, 5, 3, 7, 2, 8, 4],
-            [2, 8, 7, 4, 1, 9, 6, 3, 5],
-            [3, 4, 5, 2, 8, 6, 1, 7, 9],
-          ],
-        ],
-      },
-    },
-    {
-      id: 'hard',
-      group: 'Solvable',
-      name: 'Hard',
-      file: 'hard.txt',
-      tag: '21 clues',
-      metric: '33.4 ms',
-      accent: 'purple',
-      kind: 'unique',
-      input: [
-        [8, 0, 0, 0, 0, 0, 0, 0, 0],
-        [0, 0, 3, 6, 0, 0, 0, 0, 0],
-        [0, 7, 0, 0, 9, 0, 2, 0, 0],
-        [0, 5, 0, 0, 0, 7, 0, 0, 0],
-        [0, 0, 0, 0, 4, 5, 7, 0, 0],
-        [0, 0, 0, 1, 0, 0, 0, 3, 0],
-        [0, 0, 1, 0, 0, 0, 0, 6, 8],
-        [0, 0, 8, 5, 0, 0, 0, 1, 0],
-        [0, 9, 0, 0, 0, 0, 4, 0, 0],
-      ],
-      prolog: {
-        timeMs: 140.64,
-        status: 'PASS',
-        ok: true,
-        output: 'ok(Solution) · Unique',
-        solutions: [
-          [
-            [8, 1, 2, 7, 5, 3, 6, 4, 9],
-            [9, 4, 3, 6, 8, 2, 1, 7, 5],
-            [6, 7, 5, 4, 9, 1, 2, 8, 3],
-            [1, 5, 4, 2, 3, 7, 8, 9, 6],
-            [3, 6, 9, 8, 4, 5, 7, 2, 1],
-            [2, 8, 7, 1, 6, 9, 5, 3, 4],
-            [5, 2, 1, 9, 7, 4, 3, 6, 8],
-            [4, 3, 8, 5, 2, 6, 9, 1, 7],
-            [7, 9, 6, 3, 1, 8, 4, 5, 2],
-          ],
-        ],
-      },
-      elixir: {
-        timeMs: 33.38,
-        status: 'PASS',
-        ok: true,
-        output: '{:ok, solution} · Unique',
-        solutions: [
-          [
-            [8, 1, 2, 7, 5, 3, 6, 4, 9],
-            [9, 4, 3, 6, 8, 2, 1, 7, 5],
-            [6, 7, 5, 4, 9, 1, 2, 8, 3],
-            [1, 5, 4, 2, 3, 7, 8, 9, 6],
-            [3, 6, 9, 8, 4, 5, 7, 2, 1],
-            [2, 8, 7, 1, 6, 9, 5, 3, 4],
-            [5, 2, 1, 9, 7, 4, 3, 6, 8],
-            [4, 3, 8, 5, 2, 6, 9, 1, 7],
-            [7, 9, 6, 3, 1, 8, 4, 5, 2],
-          ],
-        ],
-      },
-    },
-    {
-      id: 'multiple',
-      group: 'Solvable',
-      name: 'Multiple',
-      file: 'multiple.txt',
-      tag: '3+ sols',
-      metric: '0.5 ms',
-      accent: 'teal',
-      kind: 'multiple',
-      input: [
-        [0, 0, 0, 0, 7, 0, 0, 0, 0],
-        [6, 0, 0, 1, 9, 5, 0, 0, 0],
-        [0, 9, 8, 0, 0, 0, 0, 6, 0],
-        [8, 0, 0, 0, 6, 0, 0, 0, 3],
-        [4, 0, 0, 8, 0, 3, 0, 0, 1],
-        [7, 0, 0, 0, 2, 0, 0, 0, 6],
-        [0, 6, 0, 0, 0, 0, 2, 8, 0],
-        [0, 0, 0, 4, 1, 9, 0, 0, 5],
-        [0, 0, 0, 0, 8, 0, 0, 0, 0],
-      ],
-      prolog: {
-        timeMs: 18.97,
-        status: '3+ Sols',
-        ok: true,
-        output: 'ok([S1, S2, S3]) · CLP(FD)',
-        solutions: [
-          [
-            [3, 4, 5, 6, 7, 8, 9, 1, 2],
-            [6, 7, 2, 1, 9, 5, 3, 4, 8],
-            [1, 9, 8, 3, 4, 2, 5, 6, 7],
-            [8, 5, 9, 7, 6, 1, 4, 2, 3],
-            [4, 2, 6, 8, 5, 3, 7, 9, 1],
-            [7, 1, 3, 9, 2, 4, 8, 5, 6],
-            [9, 6, 1, 5, 3, 7, 2, 8, 4],
-            [2, 8, 7, 4, 1, 9, 6, 3, 5],
-            [5, 3, 4, 2, 8, 6, 1, 7, 9],
-          ],
-          [
-            [5, 3, 4, 6, 7, 8, 9, 1, 2],
-            [6, 7, 2, 1, 9, 5, 3, 4, 8],
-            [1, 9, 8, 3, 4, 2, 5, 6, 7],
-            [8, 5, 9, 7, 6, 1, 4, 2, 3],
-            [4, 2, 6, 8, 5, 3, 7, 9, 1],
-            [7, 1, 3, 9, 2, 4, 8, 5, 6],
-            [9, 6, 1, 5, 3, 7, 2, 8, 4],
-            [2, 8, 7, 4, 1, 9, 6, 3, 5],
-            [3, 4, 5, 2, 8, 6, 1, 7, 9],
-          ],
-        ],
-      },
-      elixir: {
-        timeMs: 0.51,
-        status: '3+ Sols',
-        ok: true,
-        output: '{:ok, [s1, s2, s3]} · MRV',
-        solutions: [
-          [
-            [1, 3, 4, 6, 7, 8, 5, 9, 2],
-            [6, 7, 2, 1, 9, 5, 3, 4, 8],
-            [5, 9, 8, 3, 4, 2, 1, 6, 7],
-            [8, 5, 9, 7, 6, 1, 4, 2, 3],
-            [4, 2, 6, 8, 5, 3, 9, 7, 1],
-            [7, 1, 3, 9, 2, 4, 8, 5, 6],
-            [9, 6, 1, 5, 3, 7, 2, 8, 4],
-            [2, 8, 7, 4, 1, 9, 6, 3, 5],
-            [3, 4, 5, 2, 8, 6, 7, 1, 9],
-          ],
-          [
-            [3, 4, 1, 6, 7, 8, 9, 5, 2],
-            [6, 7, 2, 1, 9, 5, 4, 3, 8],
-            [5, 9, 8, 3, 4, 2, 1, 6, 7],
-            [8, 1, 9, 7, 6, 4, 5, 2, 3],
-            [4, 2, 6, 8, 5, 3, 7, 9, 1],
-            [7, 3, 5, 9, 2, 1, 8, 4, 6],
-            [1, 6, 4, 5, 3, 7, 2, 8, 9],
-            [2, 8, 3, 4, 1, 9, 6, 7, 5],
-            [9, 5, 7, 2, 8, 6, 3, 1, 4],
-          ],
-        ],
-      },
-    },
-    {
-      id: 'duplicate',
-      group: 'Edge Cases',
-      name: 'Duplicate',
-      file: 'invalid_duplicate.txt',
-      tag: 'Row 1 · 5',
-      metric: 'Error',
-      accent: 'coral',
-      kind: 'error',
-      conflicts: [
-        [0, 0],
-        [0, 2],
-      ],
-      input: [
-        [5, 3, 5, 0, 7, 0, 0, 0, 0],
-        [6, 0, 0, 1, 9, 5, 0, 0, 0],
-        [0, 9, 8, 0, 0, 0, 0, 6, 0],
-        [8, 0, 0, 0, 6, 0, 0, 0, 3],
-        [4, 0, 0, 8, 0, 3, 0, 0, 1],
-        [7, 0, 0, 0, 2, 0, 0, 0, 6],
-        [0, 6, 0, 0, 0, 0, 2, 8, 0],
-        [0, 0, 0, 4, 1, 9, 0, 0, 5],
-        [0, 0, 0, 0, 8, 0, 0, 7, 9],
-      ],
-      prolog: {
-        timeMs: null,
-        status: 'Caught',
-        ok: false,
-        output: 'error(invalid_board(duplicate_clue(row,1,5)))',
-      },
-      elixir: {
-        timeMs: null,
-        status: 'Caught',
-        ok: false,
-        output: '{:error, {:invalid_board, {:duplicate_clue, :row, 1, 5}}}',
-      },
-    },
-    {
-      id: 'unsolvable',
-      group: 'Edge Cases',
-      name: 'Unsolvable',
-      file: 'unsolvable.txt',
-      tag: 'No solution',
-      metric: 'Error',
-      accent: 'coral',
-      kind: 'error',
-      conflicts: [[0, 0]],
-      input: [
-        [0, 2, 3, 4, 5, 6, 7, 8, 9],
-        [1, 0, 0, 0, 0, 0, 0, 0, 0],
-        [0, 0, 0, 0, 0, 0, 0, 0, 0],
-        [0, 0, 0, 0, 0, 0, 0, 0, 0],
-        [0, 0, 0, 0, 0, 0, 0, 0, 0],
-        [0, 0, 0, 0, 0, 0, 0, 0, 0],
-        [0, 0, 0, 0, 0, 0, 0, 0, 0],
-        [0, 0, 0, 0, 0, 0, 0, 0, 0],
-        [0, 0, 0, 0, 0, 0, 0, 0, 0],
-      ],
-      prolog: {
-        timeMs: null,
-        status: 'Unsolvable',
-        ok: false,
-        output: 'error(unsolvable)',
-      },
-      elixir: {
-        timeMs: null,
-        status: 'Unsolvable',
-        ok: false,
-        output: '{:error, :unsolvable}',
-      },
-    },
-    {
-      id: 'malformed',
-      group: 'Edge Cases',
-      name: 'Malformed',
-      file: 'malformed.txt',
-      tag: '3 / 9 rows',
-      metric: 'Error',
-      accent: 'coral',
-      kind: 'malformed',
-      input: [
-        [5, 3, 0, 0, 7, 0, 0, 0, 0],
-        [6, 0, 0, 1, 9, 5, 0, 0, 0],
-        [0, 9, 8, 0, 0, 0, 0, 6, 0],
-      ],
-      prolog: {
-        timeMs: null,
-        status: 'Caught',
-        ok: false,
-        output: 'error(invalid_board(wrong_row_count(3)))',
-      },
-      elixir: {
-        timeMs: null,
-        status: 'Caught',
-        ok: false,
-        output: '{:error, {:invalid_board, {:wrong_row_count, 3}}}',
-      },
-    },
-    {
-      id: 'missing',
-      group: 'Edge Cases',
-      name: 'Missing',
-      file: 'nonexistent.txt',
-      tag: 'No file',
-      metric: 'Error',
-      accent: 'coral',
-      kind: 'missing',
-      input: null,
-      prolog: {
-        timeMs: null,
-        status: 'Caught',
-        ok: false,
-        output: 'error(invalid_board(file_not_found(nonexistent.txt)))',
-      },
-      elixir: {
-        timeMs: null,
-        status: 'Caught',
-        ok: false,
-        output: '{:error, {:invalid_board, {:file_not_found, "nonexistent.txt"}}}',
-      },
-    },
-    {
-      id: 'custom',
-      group: 'Playground',
-      name: 'Custom',
-      file: 'Click cells · 1–9',
-      tag: 'Editable',
-      metric: 'Edit',
-      accent: 'dark',
-      kind: 'custom',
-      input: Array.from({ length: 9 }, () => Array(9).fill(0)),
-    },
-  ];
+  const PROBLEM_ICONS = {
+    sudoku:
+      '<rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" />',
+    grammar:
+      '<path d="M4 7h16" /><path d="M4 12h10" /><path d="M4 17h13" />',
+    mystery:
+      '<circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" />',
+    default:
+      '<path d="M4 6a2 2 0 0 1 2-2h5l2 2h5a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6z" />',
+  };
 
   /* ------------------------------------------------------------------------
-     Application State
+     Application State (Zero Hardcoded Benchmarks)
      ------------------------------------------------------------------------ */
   const state = {
-    problem: 'sudoku',
-    caseId: 'easy',
-    mode: 'prolog', // 'prolog' | 'elixir' | 'split'
-    solved: false,
+    project: null,
+    online: false,
+    busy: false,
+
+    problemId: 'sudoku',
+    caseIdByProblem: {},
+
+    // Sudoku view state
+    sudokuMode: 'prolog', // 'prolog' | 'elixir' | 'split'
     solIndex: 0,
-    selectedCell: null, // [r, c]
+    selectedCell: null,
     customGrid: Array.from({ length: 9 }, () => Array(9).fill(0)),
-    customResult: null,
+    sudokuCache: new Map(), // caseId -> live response from /api/sudoku/solve
+    sudokuSolved: new Set(), // caseIds currently displaying solved state
+
+    // Grammar view state
+    grammarFilter: 'all', // 'all' | 'valid' | 'invalid'
+    grammarSelectedIndex: 0,
+    grammarCustomText: 'the happy cat sleeps in the park',
+    grammarCache: new Map(), // caseId -> live response from /api/grammar/run
+    lexicon: null,
+
+    // Generic / Mystery state
+    genericCache: new Map(), // `${problemId}:${caseId}` -> live response from /api/problem/run
   };
 
   /* ------------------------------------------------------------------------
      DOM Elements
      ------------------------------------------------------------------------ */
   const els = {
-    navItems: document.querySelectorAll('.nav-item'),
-    problemCards: document.querySelectorAll('.problem-card'),
-    sudokuActions: document.getElementById('sudokuActions'),
-    solveBtn: document.getElementById('solveBtn'),
+    navList: document.getElementById('navList'),
+    problemCards: document.getElementById('problemCards'),
+    prologVersion: document.getElementById('prologVersion'),
+    elixirVersion: document.getElementById('elixirVersion'),
+    offlineBanner: document.getElementById('offlineBanner'),
+
+    stageActions: document.getElementById('stageActions'),
+    refreshBtn: document.getElementById('refreshBtn'),
     resetBtn: document.getElementById('resetBtn'),
+    runBtn: document.getElementById('runBtn'),
+    runBtnLabel: document.getElementById('runBtnLabel'),
+    runSpinner: document.getElementById('runSpinner'),
+
+    // Sudoku elements
     sudokuView: document.getElementById('sudokuView'),
-    emptyView: document.getElementById('emptyView'),
-    emptyIconWrap: document.getElementById('emptyIconWrap'),
-    emptyIconSvg: document.getElementById('emptyIconSvg'),
-    emptyTitle: document.getElementById('emptyTitle'),
     caseTitle: document.getElementById('caseTitle'),
     caseTag: document.getElementById('caseTag'),
     segmentBtns: document.querySelectorAll('.segment-btn'),
@@ -381,39 +82,163 @@
     prologSplitGrid: document.getElementById('prologSplitGrid'),
     elixirSplitGrid: document.getElementById('elixirSplitGrid'),
     solutionSwitcher: document.getElementById('solutionSwitcher'),
-    solBtns: document.querySelectorAll('.mini-pill'),
     clearCustomBtn: document.getElementById('clearCustomBtn'),
     boardHint: document.getElementById('boardHint'),
     statProlog: document.getElementById('statProlog'),
     statElixir: document.getElementById('statElixir'),
     statDelta: document.getElementById('statDelta'),
     statDeltaLabel: document.getElementById('statDeltaLabel'),
+    prologAlgo: document.getElementById('prologAlgo'),
+    elixirAlgo: document.getElementById('elixirAlgo'),
     prologStatus: document.getElementById('prologStatus'),
     elixirStatus: document.getElementById('elixirStatus'),
     prologOutput: document.getElementById('prologOutput'),
     elixirOutput: document.getElementById('elixirOutput'),
     prologBar: document.getElementById('prologBar'),
     elixirBar: document.getElementById('elixirBar'),
+
+    // Grammar elements
+    grammarView: document.getElementById('grammarView'),
+    grammarCaseTitle: document.getElementById('grammarCaseTitle'),
+    grammarCaseTag: document.getElementById('grammarCaseTag'),
+    grammarFilters: document.getElementById('grammarFilters'),
+    grammarCustomBox: document.getElementById('grammarCustomBox'),
+    grammarSentenceInput: document.getElementById('grammarSentenceInput'),
+    lexiconBar: document.getElementById('lexiconBar'),
+    grammarListCard: document.getElementById('grammarListCard'),
+    grammarList: document.getElementById('grammarList'),
+    parseInspector: document.getElementById('parseInspector'),
+    inspectorLabel: document.getElementById('inspectorLabel'),
+    inspectorBadge: document.getElementById('inspectorBadge'),
+    parseTreeStage: document.getElementById('parseTreeStage'),
+    parseRawTerm: document.getElementById('parseRawTerm'),
+    gStatProlog: document.getElementById('gStatProlog'),
+    gStatElixir: document.getElementById('gStatElixir'),
+    gStatValid: document.getElementById('gStatValid'),
+    gStatValidLabel: document.getElementById('gStatValidLabel'),
+    gPrologAlgo: document.getElementById('gPrologAlgo'),
+    gElixirAlgo: document.getElementById('gElixirAlgo'),
+    gPrologStatus: document.getElementById('gPrologStatus'),
+    gElixirStatus: document.getElementById('gElixirStatus'),
+    gPrologOutput: document.getElementById('gPrologOutput'),
+    gElixirOutput: document.getElementById('gElixirOutput'),
+    gPrologBar: document.getElementById('gPrologBar'),
+    gElixirBar: document.getElementById('gElixirBar'),
+
+    // Generic / Mystery elements
+    genericView: document.getElementById('genericView'),
+    genericTitle: document.getElementById('genericTitle'),
+    genericTag: document.getElementById('genericTag'),
+    genericInputLabel: document.getElementById('genericInputLabel'),
+    genericInputSize: document.getElementById('genericInputSize'),
+    genericInputPreview: document.getElementById('genericInputPreview'),
+    genericStatusGrid: document.getElementById('genericStatusGrid'),
+    genericOutputs: document.getElementById('genericOutputs'),
+    genPrologOutBadge: document.getElementById('genPrologOutBadge'),
+    genElixirOutBadge: document.getElementById('genElixirOutBadge'),
+    genPrologStdout: document.getElementById('genPrologStdout'),
+    genElixirStdout: document.getElementById('genElixirStdout'),
+    mStatProlog: document.getElementById('mStatProlog'),
+    mStatElixir: document.getElementById('mStatElixir'),
+    mStatStatus: document.getElementById('mStatStatus'),
+    mStatStatusLabel: document.getElementById('mStatStatusLabel'),
+    mPrologAlgo: document.getElementById('mPrologAlgo'),
+    mElixirAlgo: document.getElementById('mElixirAlgo'),
+    mPrologStatus: document.getElementById('mPrologStatus'),
+    mElixirStatus: document.getElementById('mElixirStatus'),
+    mPrologOutput: document.getElementById('mPrologOutput'),
+    mElixirOutput: document.getElementById('mElixirOutput'),
+    mPrologBar: document.getElementById('mPrologBar'),
+    mElixirBar: document.getElementById('mElixirBar'),
+
+    // Right Panel
     panelTitle: document.getElementById('panelTitle'),
     panelCount: document.getElementById('panelCount'),
     caseGroups: document.getElementById('caseGroups'),
     panelEmpty: document.getElementById('panelEmpty'),
+    panelFolder: document.getElementById('panelFolder'),
   };
 
   /* ------------------------------------------------------------------------
      Helpers
      ------------------------------------------------------------------------ */
-  const getActiveCase = () => SUDOKU_CASES.find((c) => c.id === state.caseId);
+  function getActiveProblem() {
+    if (!state.project || !state.project.problems.length) return null;
+    return state.project.problems.find((p) => p.id === state.problemId) || state.project.problems[0];
+  }
 
-  const cloneGrid = (grid) => grid.map((row) => row.slice());
+  function getActiveCase(problem = getActiveProblem()) {
+    if (!problem || !problem.cases.length) return null;
+    const savedId = state.caseIdByProblem[problem.id];
+    const found = problem.cases.find((c) => c.id === savedId);
+    if (found) return found;
+    state.caseIdByProblem[problem.id] = problem.cases[0].id;
+    return problem.cases[0];
+  }
 
-  const formatMs = (ms) => {
-    if (ms === null || ms === undefined) return '—';
-    return ms >= 100 ? ms.toFixed(0) : ms.toFixed(1);
-  };
+  function formatMs(ms) {
+    if (ms === null || ms === undefined || Number.isNaN(ms)) return '—';
+    if (ms >= 100) return ms.toFixed(0);
+    if (ms >= 1) return ms.toFixed(1);
+    return ms.toFixed(2);
+  }
 
-  /* Live Client-Side Sudoku Solver (for Custom Playground Mode) */
-  function validateCustomGrid(grid) {
+  function formatBytes(bytes) {
+    if (!bytes) return '0 B';
+    if (bytes < 1024) return `${bytes} B`;
+    return `${(bytes / 1024).toFixed(1)} KB`;
+  }
+
+  function setBusy(isBusy, label) {
+    state.busy = isBusy;
+    els.runBtn.disabled = isBusy;
+    els.runBtn.classList.toggle('is-solving', isBusy);
+    els.runSpinner.classList.toggle('is-hidden', !isBusy);
+    if (label) els.runBtnLabel.textContent = label;
+  }
+
+  function setOnlineStatus(online) {
+    state.online = online;
+    els.offlineBanner.classList.toggle('is-hidden', online);
+  }
+
+  function setCompareCard(statusEl, outputEl, barEl, lang, statusText, badgeType, outputText, barPct, barColor) {
+    statusEl.textContent = statusText;
+    statusEl.className = 'status-badge';
+    if (badgeType === 'ok') {
+      statusEl.classList.add(lang === 'prolog' ? 'is-ok-purple' : 'is-ok-teal');
+    } else if (badgeType === 'error') {
+      statusEl.classList.add('is-error');
+    }
+
+    outputEl.textContent = outputText;
+    outputEl.title = outputText;
+
+    barEl.className = `speed-fill speed-${barColor}`;
+    barEl.style.width = `${Math.max(0, Math.min(100, barPct))}%`;
+  }
+
+  function animateMetric(el, target, unit, decimals = 1) {
+    if (target === null || target === undefined || Number.isNaN(target)) {
+      el.textContent = '—';
+      return;
+    }
+    const start = performance.now();
+    const duration = 380;
+    function frame(now) {
+      const t = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - t, 3);
+      const val = (target * eased).toFixed(decimals);
+      el.innerHTML = `${val}<span class="stat-unit">${unit}</span>`;
+      if (t < 1) requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  /* ------------------------------------------------------------------------
+     Client-Side Live Duplicate Highlight (Visual feedback while editing Custom)
+     ------------------------------------------------------------------------ */
+  function findLiveCustomConflicts(grid) {
     const conflicts = [];
     const checkUnit = (coords) => {
       const seen = new Map();
@@ -422,138 +247,212 @@
         if (!val) continue;
         if (seen.has(val)) {
           conflicts.push(seen.get(val), [r, c]);
-          return { dup: val };
+        } else {
+          seen.set(val, [r, c]);
         }
-        seen.set(val, [r, c]);
       }
-      return null;
     };
-
-    for (let r = 0; r < 9; r++) {
-      const hit = checkUnit(Array.from({ length: 9 }, (_, c) => [r, c]));
-      if (hit) return { ok: false, conflicts, kind: 'row', idx: r + 1, val: hit.dup };
-    }
-    for (let c = 0; c < 9; c++) {
-      const hit = checkUnit(Array.from({ length: 9 }, (_, r) => [r, c]));
-      if (hit) return { ok: false, conflicts, kind: 'column', idx: c + 1, val: hit.dup };
-    }
+    for (let r = 0; r < 9; r++) checkUnit(Array.from({ length: 9 }, (_, c) => [r, c]));
+    for (let c = 0; c < 9; c++) checkUnit(Array.from({ length: 9 }, (_, r) => [r, c]));
     for (let br = 0; br < 3; br++) {
       for (let bc = 0; bc < 3; bc++) {
         const coords = [];
         for (let r = br * 3; r < br * 3 + 3; r++) {
           for (let c = bc * 3; c < bc * 3 + 3; c++) coords.push([r, c]);
         }
-        const hit = checkUnit(coords);
-        if (hit) return { ok: false, conflicts, kind: 'box', idx: br * 3 + bc + 1, val: hit.dup };
+        checkUnit(coords);
       }
     }
-    return { ok: true, conflicts: [] };
-  }
-
-  function solveCustomGrid(inputGrid, limit = 2) {
-    const t0 = performance.now();
-    const check = validateCustomGrid(inputGrid);
-    if (!check.ok) {
-      return {
-        ok: false,
-        conflicts: check.conflicts,
-        elapsedMs: performance.now() - t0,
-        prologOutput: `error(invalid_board(duplicate_clue(${check.kind},${check.idx},${check.val})))`,
-        elixirOutput: `{:error, {:invalid_board, {:duplicate_clue, :${check.kind}, ${check.idx}, ${check.val}}}}`,
-      };
-    }
-
-    const board = cloneGrid(inputGrid);
-    const solutions = [];
-    const deadline = performance.now() + 900;
-
-    function getCandidates(r, c) {
-      let mask = 0;
-      for (let i = 0; i < 9; i++) {
-        if (board[r][i]) mask |= 1 << board[r][i];
-        if (board[i][c]) mask |= 1 << board[i][c];
-      }
-      const br = Math.floor(r / 3) * 3;
-      const bc = Math.floor(c / 3) * 3;
-      for (let dr = 0; dr < 3; dr++) {
-        for (let dc = 0; dc < 3; dc++) {
-          const v = board[br + dr][bc + dc];
-          if (v) mask |= 1 << v;
-        }
-      }
-      const res = [];
-      for (let d = 1; d <= 9; d++) {
-        if (!(mask & (1 << d))) res.push(d);
-      }
-      return res;
-    }
-
-    function backtrack() {
-      if (solutions.length >= limit || performance.now() > deadline) return;
-      let best = null;
-      let bestCands = null;
-
-      for (let r = 0; r < 9; r++) {
-        for (let c = 0; c < 9; c++) {
-          if (board[r][c] !== 0) continue;
-          const cands = getCandidates(r, c);
-          if (cands.length === 0) return;
-          if (!bestCands || cands.length < bestCands.length) {
-            best = [r, c];
-            bestCands = cands;
-            if (cands.length === 1) break;
-          }
-        }
-        if (bestCands && bestCands.length === 1) break;
-      }
-
-      if (!best) {
-        solutions.push(cloneGrid(board));
-        return;
-      }
-
-      const [r, c] = best;
-      for (const d of bestCands) {
-        board[r][c] = d;
-        backtrack();
-        board[r][c] = 0;
-        if (solutions.length >= limit) return;
-      }
-    }
-
-    backtrack();
-    const elapsedMs = Math.max(0.2, performance.now() - t0);
-
-    if (solutions.length === 0) {
-      return {
-        ok: false,
-        conflicts: [],
-        elapsedMs,
-        prologOutput: 'error(unsolvable)',
-        elixirOutput: '{:error, :unsolvable}',
-      };
-    }
-
-    const unique = solutions.length === 1;
-    return {
-      ok: true,
-      unique,
-      solutions,
-      elapsedMs,
-      prologOutput: unique ? 'ok(Solution) · Unique' : 'ok([S1, S2 | _]) · Multiple',
-      elixirOutput: unique ? '{:ok, solution} · Unique' : '{:ok, [s1, s2 | _]} · Multiple',
-    };
+    return conflicts;
   }
 
   /* ------------------------------------------------------------------------
-     Render: Right Panel Test Cases
+     API Communication
      ------------------------------------------------------------------------ */
-  function renderCaseList() {
-    const groups = ['Solvable', 'Edge Cases', 'Playground'];
-    els.caseGroups.innerHTML = '';
+  async function apiGet(url) {
+    const res = await fetch(url, { cache: 'no-store' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  }
 
-    groups.forEach((groupName) => {
-      const items = SUDOKU_CASES.filter((c) => c.group === groupName);
+  async function apiPost(url, payload) {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    return data;
+  }
+
+  async function loadProject({ clearCaches = false, autoRun = false, refreshRuntimes = false } = {}) {
+    els.refreshBtn.classList.add('is-spinning');
+    try {
+      const url = refreshRuntimes ? '/api/project?refreshRuntimes=1' : '/api/project';
+      const data = await apiGet(url);
+      state.project = data;
+
+      if (clearCaches) {
+        state.sudokuCache.clear();
+        state.sudokuSolved.clear();
+        state.grammarCache.clear();
+        state.genericCache.clear();
+      }
+
+      if (!data.problems.some((p) => p.id === state.problemId) && data.problems.length) {
+        state.problemId = data.problems[0].id;
+      }
+
+      setOnlineStatus(true, 'Live · Auto-sync');
+      renderChrome();
+      renderActiveWorkspace(false);
+
+      if (autoRun) {
+        const prob = getActiveProblem();
+        const activeCase = getActiveCase(prob);
+        if (prob && prob.id === 'sudoku' && activeCase && activeCase.kind !== 'custom') {
+          await runActiveAction();
+        } else if (prob && prob.id === 'grammar' && activeCase && activeCase.kind === 'sentences') {
+          await runActiveAction();
+        }
+      }
+    } catch (_) {
+      setOnlineStatus(false, 'Server offline');
+    } finally {
+      setTimeout(() => els.refreshBtn.classList.remove('is-spinning'), 250);
+    }
+  }
+
+  function connectLiveEvents() {
+    if (typeof EventSource === 'undefined' || location.protocol === 'file:') return;
+    try {
+      const es = new EventSource('/api/events');
+      es.onmessage = (evt) => {
+        try {
+          const msg = JSON.parse(evt.data);
+          if (msg.event === 'project_changed') {
+            const wasSudokuSolved =
+              state.problemId === 'sudoku' &&
+              state.sudokuSolved.has(state.caseIdByProblem.sudoku);
+            const wasGrammarRun =
+              state.problemId === 'grammar' &&
+              state.grammarCache.has(state.caseIdByProblem.grammar);
+
+            loadProject({ clearCaches: true, autoRun: wasSudokuSolved || wasGrammarRun });
+          }
+        } catch (_) {}
+      };
+      es.onerror = () => {
+        // EventSource auto-reconnects; keep quiet unless initial load failed
+      };
+    } catch (_) {}
+  }
+
+  /* ------------------------------------------------------------------------
+     Render: Sidebar, Runtime Legend, Problem Cards, Right Panel
+     ------------------------------------------------------------------------ */
+  function renderChrome() {
+    if (!state.project) return;
+    const { runtimes, problems } = state.project;
+
+    // Runtime versions
+    els.prologVersion.textContent = runtimes.prolog.shortVersion || '—';
+    els.prologVersion.title = runtimes.prolog.version ? `SWI-Prolog ${runtimes.prolog.version}` : 'SWI-Prolog not detected';
+    els.elixirVersion.textContent = runtimes.elixir.shortVersion || '—';
+    els.elixirVersion.title = runtimes.elixir.version ? `Elixir ${runtimes.elixir.version}` : 'Elixir not detected';
+
+    // Sidebar nav items
+    els.navList.innerHTML = '';
+    problems.forEach((prob) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `nav-item${prob.id === state.problemId ? ' is-active' : ''}`;
+      btn.dataset.problem = prob.id;
+      const iconPath = PROBLEM_ICONS[prob.id] || PROBLEM_ICONS.default;
+      btn.innerHTML = `
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          ${iconPath}
+        </svg>
+        <span>${prob.name}</span>
+      `;
+      btn.addEventListener('click', () => selectProblem(prob.id));
+      els.navList.appendChild(btn);
+    });
+
+    // Signature colored problem cards
+    els.problemCards.innerHTML = '';
+    els.problemCards.style.gridTemplateColumns = `repeat(${Math.min(Math.max(problems.length, 1), 4)}, minmax(0, 1fr))`;
+    problems.forEach((prob) => {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = `problem-card card-${prob.accent}${prob.id === state.problemId ? ' is-active' : ''}`;
+      card.dataset.problem = prob.id;
+      card.innerHTML = `
+        <div class="card-top">
+          <span class="card-badge">${prob.badge}</span>
+          <span class="card-dot" aria-hidden="true"></span>
+        </div>
+        <div class="card-title">${prob.name}</div>
+        <div class="card-meta">${prob.cardMetaCount} <span>|</span> ${prob.statusLabel}</div>
+        <div class="card-progress">
+          <div class="card-progress-fill" style="width: ${prob.progress}%"></div>
+        </div>
+      `;
+      card.addEventListener('click', () => selectProblem(prob.id));
+      els.problemCards.appendChild(card);
+    });
+
+    renderRightPanel();
+  }
+
+  function getDynamicCaseMetric(prob, item) {
+    if (prob.id === 'sudoku') {
+      const cached = state.sudokuCache.get(item.id);
+      if (cached) {
+        if (cached.elixir?.ok && cached.elixir.timeMs != null) {
+          return `${formatMs(cached.elixir.timeMs)} ms`;
+        }
+        if (cached.prolog?.ok && cached.prolog.timeMs != null) {
+          return `${formatMs(cached.prolog.timeMs)} ms`;
+        }
+        return 'Error';
+      }
+    } else if (prob.id === 'grammar') {
+      const cached = state.grammarCache.get(item.id);
+      if (cached && cached.prolog?.ok) {
+        return `${cached.prolog.validCount}/${cached.prolog.total} OK`;
+      }
+    }
+    return item.metric;
+  }
+
+  function renderRightPanel() {
+    const prob = getActiveProblem();
+    if (!prob) return;
+    const activeCase = getActiveCase(prob);
+
+    els.panelTitle.textContent = prob.id === 'grammar' ? 'Inputs' : 'Test Cases';
+    els.panelCount.textContent = String(prob.realCaseCount);
+    els.panelFolder.textContent = `${prob.inputDirRel}/`;
+
+    const hasCases = prob.cases && prob.cases.length > 0;
+    els.caseGroups.classList.toggle('is-hidden', !hasCases);
+    els.panelEmpty.classList.toggle('is-hidden', hasCases);
+
+    if (!hasCases) {
+      els.caseGroups.innerHTML = '';
+      return;
+    }
+
+    const groupOrder = [];
+    prob.cases.forEach((c) => {
+      if (!groupOrder.includes(c.group)) groupOrder.push(c.group);
+    });
+
+    els.caseGroups.innerHTML = '';
+    groupOrder.forEach((groupName) => {
+      const items = prob.cases.filter((c) => c.group === groupName);
       if (!items.length) return;
 
       const groupEl = document.createElement('div');
@@ -570,11 +469,12 @@
       items.forEach((item) => {
         const row = document.createElement('button');
         row.type = 'button';
-        row.className = `case-row${item.id === state.caseId ? ' is-active' : ''}`;
+        row.className = `case-row${activeCase && item.id === activeCase.id ? ' is-active' : ''}`;
         row.dataset.caseId = item.id;
 
+        const metric = getDynamicCaseMetric(prob, item);
         row.innerHTML = `
-          <span class="case-metric">${item.metric}</span>
+          <span class="case-metric">${metric}</span>
           <span class="case-bar bar-${item.accent}" aria-hidden="true"></span>
           <span class="case-info">
             <span class="case-file">${item.file}</span>
@@ -592,9 +492,33 @@
   }
 
   /* ------------------------------------------------------------------------
-     Render: Sudoku Grid(s)
+     Render: Active Problem Workspace Router
      ------------------------------------------------------------------------ */
-  function buildGridCells(container, { inputGrid, solvedGrid, lang, conflicts = [], diffSet = null, animate = false, editable = false, malformed = false }) {
+  function renderActiveWorkspace(animate = false) {
+    const prob = getActiveProblem();
+    if (!prob) return;
+
+    const isSudoku = prob.id === 'sudoku';
+    const isGrammar = prob.id === 'grammar';
+    const isGeneric = !isSudoku && !isGrammar;
+
+    els.sudokuView.classList.toggle('is-hidden', !isSudoku);
+    els.grammarView.classList.toggle('is-hidden', !isGrammar);
+    els.genericView.classList.toggle('is-hidden', !isGeneric);
+
+    if (isSudoku) {
+      renderSudokuWorkspace(prob, animate);
+    } else if (isGrammar) {
+      renderGrammarWorkspace(prob, animate);
+    } else {
+      renderGenericWorkspace(prob, animate);
+    }
+  }
+
+  /* ------------------------------------------------------------------------
+     1. Sudoku Workspace
+     ------------------------------------------------------------------------ */
+  function buildGridCells(container, { inputGrid, solvedGrid, lang, conflicts = [], diffSet = null, animate = false, editable = false, malformed = false, missingFileName = null }) {
     container.innerHTML = '';
 
     if (inputGrid === null) {
@@ -603,17 +527,17 @@
       if (!placeholder) {
         placeholder = document.createElement('div');
         placeholder.className = 'missing-board-state';
-        placeholder.innerHTML = `
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-            <path d="M14 2v6h6" />
-            <path d="m9.5 12.5 5 5" />
-            <path d="m14.5 12.5-5 5" />
-          </svg>
-          <span>nonexistent.txt</span>
-        `;
         container.parentElement.appendChild(placeholder);
       }
+      placeholder.innerHTML = `
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+          <path d="M14 2v6h6" />
+          <path d="m9.5 12.5 5 5" />
+          <path d="m14.5 12.5-5 5" />
+        </svg>
+        <span>${missingFileName || 'missing.txt'}</span>
+      `;
       return;
     }
 
@@ -627,7 +551,9 @@
     const selBoxC = Math.floor(selC / 3);
 
     for (let r = 0; r < 9; r++) {
-      const rowMissing = malformed && r >= inputGrid.length;
+      const rowData = Array.isArray(inputGrid[r]) ? inputGrid[r] : null;
+      const rowMissing = malformed && !rowData;
+
       for (let c = 0; c < 9; c++) {
         const cell = document.createElement('div');
         cell.className = 'cell';
@@ -637,13 +563,14 @@
         if (c === 2 || c === 5) cell.classList.add('box-right');
         if (r === 2 || r === 5) cell.classList.add('box-bottom');
 
-        if (rowMissing) {
+        const cellMissing = rowMissing || (malformed && c >= rowData.length);
+        if (cellMissing) {
           cell.classList.add('is-missing-row');
           container.appendChild(cell);
           continue;
         }
 
-        const clueVal = inputGrid[r][c];
+        const clueVal = rowData[c];
         const finalVal = solvedGrid ? solvedGrid[r][c] : clueVal;
         const isSolvedCell = Boolean(solvedGrid && clueVal === 0 && finalVal !== 0);
         const key = `${r},${c}`;
@@ -678,7 +605,7 @@
 
         const span = document.createElement('span');
         span.className = 'cell-digit';
-        if (finalVal) {
+        if (finalVal !== 0 && finalVal !== undefined) {
           span.textContent = finalVal;
         } else if (conflictSet.has(key)) {
           span.textContent = '×';
@@ -687,7 +614,7 @@
 
         if (animate && isSolvedCell) {
           cell.classList.add('pop-in');
-          cell.style.setProperty('--delay', `${(r + c) * 24}ms`);
+          cell.style.setProperty('--delay', `${(r + c) * 20}ms`);
         }
 
         if (editable) {
@@ -695,12 +622,12 @@
           cell.tabIndex = 0;
           cell.addEventListener('click', () => {
             state.selectedCell = [r, c];
-            renderSudokuWorkspace(false);
+            renderSudokuWorkspace(getActiveProblem(), false);
           });
         } else if (!container.classList.contains('is-compact')) {
           cell.addEventListener('click', () => {
             state.selectedCell = selR === r && selC === c ? null : [r, c];
-            renderSudokuWorkspace(false);
+            renderSudokuWorkspace(getActiveProblem(), false);
           });
         }
 
@@ -720,68 +647,73 @@
     return diffs;
   }
 
-  /* ------------------------------------------------------------------------
-     Render: Sudoku Workspace (Board + Statistics)
-     ------------------------------------------------------------------------ */
-  function renderSudokuWorkspace(animate = false) {
-    const activeCase = getActiveCase();
+  function renderSudokuWorkspace(prob, animate = false) {
+    const activeCase = getActiveCase(prob);
+    if (!activeCase) return;
+
     const isCustom = activeCase.kind === 'custom';
+    const solved = state.sudokuSolved.has(activeCase.id);
+    const liveResult = state.sudokuCache.get(activeCase.id) || null;
     const inputGrid = isCustom ? state.customGrid : activeCase.input;
 
     els.caseTitle.textContent = activeCase.name;
+    els.prologAlgo.textContent = prob.prolog.algo;
+    els.elixirAlgo.textContent = prob.elixir.algo;
+
     if (isCustom) {
       const clues = state.customGrid.flat().filter(Boolean).length;
       els.caseTag.textContent = `${clues} clues`;
+    } else if (solved && liveResult) {
+      const ref = liveResult.prolog?.ok ? liveResult.prolog : liveResult.elixir;
+      if (ref && ref.ok) {
+        els.caseTag.textContent = ref.unique ? `${activeCase.clues} clues · Unique` : `${ref.solutionCount}+ solutions`;
+      } else {
+        els.caseTag.textContent = activeCase.tag;
+      }
     } else {
       els.caseTag.textContent = activeCase.tag;
     }
 
-    // Update Solve CTA button text
-    els.solveBtn.querySelector('.btn-label').textContent = state.solved ? 'Solved' : 'Solve';
+    if (!state.busy) {
+      els.runBtnLabel.textContent = solved ? 'Re-solve' : 'Solve';
+    }
 
-    // Determine solved grids
     let prologSol = null;
     let elixirSol = null;
     let conflicts = activeCase.conflicts || [];
 
-    if (isCustom && !state.solved) {
-      const liveCheck = validateCustomGrid(state.customGrid);
-      conflicts = liveCheck.conflicts || [];
+    if (isCustom && !solved) {
+      conflicts = findLiveCustomConflicts(state.customGrid);
     }
 
-    if (state.solved) {
-      if (isCustom && state.customResult) {
-        if (state.customResult.ok) {
-          const idx = Math.min(state.solIndex, state.customResult.solutions.length - 1);
-          prologSol = state.customResult.solutions[idx];
-          elixirSol = state.customResult.solutions[idx];
-        } else {
-          conflicts = state.customResult.conflicts || [];
-        }
-      } else if (activeCase.kind === 'unique' || activeCase.kind === 'multiple') {
-        const pSols = activeCase.prolog.solutions;
-        const eSols = activeCase.elixir.solutions;
+    if (solved && liveResult) {
+      if (liveResult.conflicts && liveResult.conflicts.length) {
+        conflicts = liveResult.conflicts;
+      }
+      if (liveResult.prolog?.ok && liveResult.prolog.solutions.length) {
+        const pSols = liveResult.prolog.solutions;
         prologSol = pSols[Math.min(state.solIndex, pSols.length - 1)];
+      }
+      if (liveResult.elixir?.ok && liveResult.elixir.solutions.length) {
+        const eSols = liveResult.elixir.solutions;
         elixirSol = eSols[Math.min(state.solIndex, eSols.length - 1)];
       }
     }
 
-    // Segment thumb position
-    const modeIndex = { prolog: 0, elixir: 1, split: 2 }[state.mode];
+    // Segment thumb
+    const modeIndex = { prolog: 0, elixir: 1, split: 2 }[state.sudokuMode];
     els.segmentThumb.style.transform = `translateX(${modeIndex * 100}%)`;
     els.segmentBtns.forEach((btn) => {
-      const active = btn.dataset.mode === state.mode;
+      const active = btn.dataset.mode === state.sudokuMode;
       btn.classList.toggle('is-active', active);
       btn.setAttribute('aria-selected', String(active));
     });
 
-    // Render Single vs Split
-    const showSplit = state.mode === 'split' && activeCase.kind !== 'missing';
+    const showSplit = state.sudokuMode === 'split' && activeCase.kind !== 'missing';
     els.singleBoardFrame.classList.toggle('is-hidden', showSplit);
     els.splitBoardFrame.classList.toggle('is-hidden', !showSplit);
 
-    const diffSet =
-      state.solved && prologSol && elixirSol ? computeDiffSet(prologSol, elixirSol) : null;
+    const diffSet = solved && prologSol && elixirSol ? computeDiffSet(prologSol, elixirSol) : null;
     let activeSingleDiff = null;
 
     if (showSplit) {
@@ -789,26 +721,29 @@
         inputGrid,
         solvedGrid: prologSol,
         lang: 'prolog',
-        conflicts: state.solved ? conflicts : [],
+        conflicts: solved ? conflicts : [],
         diffSet,
         animate,
         malformed: activeCase.kind === 'malformed',
+        missingFileName: activeCase.file,
       });
       buildGridCells(els.elixirSplitGrid, {
         inputGrid,
         solvedGrid: elixirSol,
         lang: 'elixir',
-        conflicts: state.solved ? conflicts : [],
+        conflicts: solved ? conflicts : [],
         diffSet,
         animate,
         malformed: activeCase.kind === 'malformed',
+        missingFileName: activeCase.file,
       });
     } else {
-      const lang = state.mode === 'elixir' ? 'elixir' : 'prolog';
+      const lang = state.sudokuMode === 'elixir' ? 'elixir' : 'prolog';
       const activeSol = lang === 'elixir' ? elixirSol : prologSol;
+      const langRes = liveResult ? liveResult[lang] : null;
       const altSol =
-        activeCase.kind === 'multiple' && state.solved
-          ? activeCase[lang].solutions[state.solIndex === 0 ? 1 : 0]
+        solved && langRes?.ok && langRes.solutions.length > 1
+          ? langRes.solutions[(state.solIndex + 1) % langRes.solutions.length]
           : null;
       activeSingleDiff = altSol ? computeDiffSet(activeSol, altSol) : null;
 
@@ -816,306 +751,765 @@
         inputGrid,
         solvedGrid: activeSol,
         lang,
-        conflicts: state.solved || activeCase.kind === 'error' || isCustom ? conflicts : [],
+        conflicts: solved || activeCase.kind === 'error' || isCustom ? conflicts : [],
         diffSet: activeSingleDiff,
         animate,
-        editable: isCustom && !state.solved,
+        editable: isCustom && !solved,
         malformed: activeCase.kind === 'malformed',
+        missingFileName: activeCase.file,
       });
     }
 
-    // Contextual footer controls
-    const hasMultiple =
-      state.solved &&
-      (activeCase.kind === 'multiple' ||
-        (isCustom && state.customResult && state.customResult.ok && state.customResult.solutions.length > 1));
-
+    // Dynamic Solution Switcher (Sol 1 / Sol 2 / Sol 3 based on real count)
+    const maxSols = solved && liveResult
+      ? Math.max(liveResult.prolog?.solutions?.length || 0, liveResult.elixir?.solutions?.length || 0)
+      : 0;
+    const hasMultiple = maxSols > 1;
     els.solutionSwitcher.classList.toggle('is-hidden', !hasMultiple);
-    els.solBtns.forEach((btn) => {
-      btn.classList.toggle('is-active', Number(btn.dataset.sol) === state.solIndex);
-    });
+    if (hasMultiple) {
+      els.solutionSwitcher.innerHTML = '';
+      for (let i = 0; i < maxSols; i++) {
+        const pill = document.createElement('button');
+        pill.type = 'button';
+        pill.className = `mini-pill${i === state.solIndex ? ' is-active' : ''}`;
+        pill.textContent = `Sol ${i + 1}`;
+        pill.addEventListener('click', () => {
+          state.solIndex = i;
+          renderSudokuWorkspace(getActiveProblem(), true);
+        });
+        els.solutionSwitcher.appendChild(pill);
+      }
+    }
 
     els.clearCustomBtn.classList.toggle('is-hidden', !isCustom);
 
-    if (isCustom && !state.solved) {
-      els.boardHint.textContent = 'Type 1–9 · Backspace clears';
+    if (isCustom && !solved) {
+      els.boardHint.textContent = 'Type 1–9 · Backspace clears · Enter runs Prolog + Elixir';
     } else if (showSplit && diffSet && diffSet.size > 0) {
-      els.boardHint.textContent = `${diffSet.size} cells differ`;
+      els.boardHint.textContent = `${diffSet.size} cells differ between Prolog & Elixir`;
     } else if (!showSplit && activeSingleDiff && activeSingleDiff.size > 0) {
-      els.boardHint.textContent = `${activeSingleDiff.size} cells differ`;
+      els.boardHint.textContent = `${activeSingleDiff.size} cells differ from next solution`;
     } else {
-      els.boardHint.textContent = '';
+      els.boardHint.textContent = activeCase.description || '';
     }
 
-    // Render Statistics & Comparison Cards
-    renderStatistics(activeCase, animate);
+    renderSudokuStats(activeCase, liveResult, solved, animate);
   }
 
-  function animateMetric(el, target, unit, decimals = 1) {
-    const start = performance.now();
-    const duration = 420;
-    function frame(now) {
-      const t = Math.min(1, (now - start) / duration);
-      const eased = 1 - Math.pow(1 - t, 3);
-      const val = (target * eased).toFixed(decimals);
-      el.innerHTML = `${val}<span class="stat-unit">${unit}</span>`;
-      if (t < 1) requestAnimationFrame(frame);
-    }
-    requestAnimationFrame(frame);
-  }
-
-  function renderStatistics(activeCase, animate = false) {
-    const isCustom = activeCase.kind === 'custom';
-
-    if (isCustom) {
-      if (!state.solved || !state.customResult) {
-        els.statProlog.innerHTML = '—';
-        els.statElixir.innerHTML = '—';
-        els.statDelta.innerHTML = 'Live';
-        els.statDeltaLabel.textContent = 'Mode';
-        setCardMeta('prolog', 'Ready', '', 'Waiting for solve', 0, 'purple');
-        setCardMeta('elixir', 'Ready', '', 'Waiting for solve', 0, 'teal');
-        return;
-      }
-
-      const res = state.customResult;
-      const ms = formatMs(res.elapsedMs);
-      els.statProlog.innerHTML = `${ms}<span class="stat-unit">ms</span>`;
-      els.statElixir.innerHTML = `${ms}<span class="stat-unit">ms</span>`;
-      els.statDelta.innerHTML = res.ok ? (res.unique ? '1' : '2+') : 'Err';
-      els.statDeltaLabel.textContent = res.ok ? 'Solutions' : 'Status';
-
-      const statusText = res.ok ? (res.unique ? 'PASS' : 'Multiple') : 'Caught';
-      const badgeType = res.ok ? 'ok' : 'error';
-      setCardMeta('prolog', statusText, badgeType, res.prologOutput, res.ok ? 65 : 100, res.ok ? 'purple' : 'coral');
-      setCardMeta('elixir', statusText, badgeType, res.elixirOutput, res.ok ? 65 : 100, res.ok ? 'teal' : 'coral');
+  function renderSudokuStats(activeCase, liveResult, solved, animate) {
+    if (!solved || !liveResult) {
+      els.statProlog.textContent = '—';
+      els.statElixir.textContent = '—';
+      els.statDelta.textContent = 'Live';
+      els.statDeltaLabel.textContent = 'Ready';
+      setCompareCard(els.prologStatus, els.prologOutput, els.prologBar, 'prolog', 'Ready', '', `inputs/sudoku/${activeCase.kind === 'custom' ? '(custom grid)' : activeCase.file}`, 0, 'purple');
+      setCompareCard(els.elixirStatus, els.elixirOutput, els.elixirBar, 'elixir', 'Ready', '', `inputs/sudoku/${activeCase.kind === 'custom' ? '(custom grid)' : activeCase.file}`, 0, 'teal');
       return;
     }
 
-    const p = activeCase.prolog;
-    const e = activeCase.elixir;
+    const p = liveResult.prolog;
+    const e = liveResult.elixir;
 
-    if (p.ok && e.ok) {
-      const ratio = p.timeMs / e.timeMs;
-      if (animate && state.solved) {
+    if (p.ok && e.ok && p.timeMs != null && e.timeMs != null) {
+      const pMs = Math.max(p.timeMs, 0.01);
+      const eMs = Math.max(e.timeMs, 0.01);
+      const elixirFaster = pMs >= eMs;
+      const ratio = elixirFaster ? pMs / eMs : eMs / pMs;
+
+      if (animate) {
         animateMetric(els.statProlog, p.timeMs, 'ms', p.timeMs >= 100 ? 0 : 1);
-        animateMetric(els.statElixir, e.timeMs, 'ms', 1);
+        animateMetric(els.statElixir, e.timeMs, 'ms', e.timeMs >= 100 ? 0 : 1);
         animateMetric(els.statDelta, ratio, '×', 1);
       } else {
         els.statProlog.innerHTML = `${formatMs(p.timeMs)}<span class="stat-unit">ms</span>`;
         els.statElixir.innerHTML = `${formatMs(e.timeMs)}<span class="stat-unit">ms</span>`;
         els.statDelta.innerHTML = `${ratio.toFixed(1)}<span class="stat-unit">×</span>`;
       }
-      els.statDeltaLabel.textContent = 'Elixir faster';
+      els.statDeltaLabel.textContent = elixirFaster ? 'Elixir faster' : 'Prolog faster';
 
-      const maxTime = Math.max(p.timeMs, e.timeMs);
-      const pPct = state.solved ? Math.max(10, (p.timeMs / maxTime) * 100) : 0;
-      const ePct = state.solved ? Math.max(6, (e.timeMs / maxTime) * 100) : 0;
+      const maxTime = Math.max(pMs, eMs);
+      const pPct = Math.max(8, (pMs / maxTime) * 100);
+      const ePct = Math.max(6, (eMs / maxTime) * 100);
 
-      setCardMeta('prolog', state.solved ? p.status : 'Ready', state.solved ? 'ok' : '', p.output, pPct, 'purple');
-      setCardMeta('elixir', state.solved ? e.status : 'Ready', state.solved ? 'ok' : '', e.output, ePct, 'teal');
-    } else {
-      els.statProlog.innerHTML = '—';
-      els.statElixir.innerHTML = '—';
-      els.statDelta.innerHTML = 'Safe';
+      setCompareCard(els.prologStatus, els.prologOutput, els.prologBar, 'prolog', p.status, 'ok', p.output, pPct, 'purple');
+      setCompareCard(els.elixirStatus, els.elixirOutput, els.elixirBar, 'elixir', e.status, 'ok', e.output, ePct, 'teal');
+    } else if (!p.ok && !e.ok) {
+      els.statProlog.innerHTML = p.timeMs != null ? `${formatMs(p.timeMs)}<span class="stat-unit">ms</span>` : '—';
+      els.statElixir.innerHTML = e.timeMs != null ? `${formatMs(e.timeMs)}<span class="stat-unit">ms</span>` : '—';
+      els.statDelta.textContent = 'Safe';
       els.statDeltaLabel.textContent = 'Handled';
 
-      const barPct = state.solved ? 100 : 0;
-      setCardMeta('prolog', state.solved ? p.status : 'Error', 'error', p.output, barPct, 'coral');
-      setCardMeta('elixir', state.solved ? e.status : 'Error', 'error', e.output, barPct, 'coral');
+      setCompareCard(els.prologStatus, els.prologOutput, els.prologBar, 'prolog', p.status || 'Error', 'error', p.output, 100, 'coral');
+      setCompareCard(els.elixirStatus, els.elixirOutput, els.elixirBar, 'elixir', e.status || 'Error', 'error', e.output, 100, 'coral');
+    } else {
+      els.statProlog.innerHTML = p.timeMs != null ? `${formatMs(p.timeMs)}<span class="stat-unit">ms</span>` : '—';
+      els.statElixir.innerHTML = e.timeMs != null ? `${formatMs(e.timeMs)}<span class="stat-unit">ms</span>` : '—';
+      els.statDelta.textContent = 'Diff';
+      els.statDeltaLabel.textContent = 'Result';
+
+      setCompareCard(els.prologStatus, els.prologOutput, els.prologBar, 'prolog', p.status, p.ok ? 'ok' : 'error', p.output, p.ok ? 80 : 100, p.ok ? 'purple' : 'coral');
+      setCompareCard(els.elixirStatus, els.elixirOutput, els.elixirBar, 'elixir', e.status, e.ok ? 'ok' : 'error', e.output, e.ok ? 80 : 100, e.ok ? 'teal' : 'coral');
     }
-  }
-
-  function setCardMeta(lang, statusText, badgeType, outputText, barPct, barColor) {
-    const statusEl = lang === 'prolog' ? els.prologStatus : els.elixirStatus;
-    const outputEl = lang === 'prolog' ? els.prologOutput : els.elixirOutput;
-    const barEl = lang === 'prolog' ? els.prologBar : els.elixirBar;
-
-    statusEl.textContent = statusText;
-    statusEl.className = 'status-badge';
-    if (badgeType === 'ok') {
-      statusEl.classList.add(lang === 'prolog' ? 'is-ok-purple' : 'is-ok-teal');
-    } else if (badgeType === 'error') {
-      statusEl.classList.add('is-error');
-    }
-
-    outputEl.textContent = outputText;
-    outputEl.title = outputText;
-
-    barEl.className = `speed-fill speed-${barColor}`;
-    barEl.style.width = `${barPct}%`;
   }
 
   /* ------------------------------------------------------------------------
-     Actions & View Switching
+     2. Grammar Live Workspace + Interactive Parse Tree Visualizer
      ------------------------------------------------------------------------ */
-  function selectProblem(problem) {
-    state.problem = problem;
+  function parsePrologTerm(str) {
+    let i = 0;
+    const len = str.length;
 
-    els.navItems.forEach((btn) => {
-      btn.classList.toggle('is-active', btn.dataset.problem === problem);
+    function skipWs() {
+      while (i < len && /\s/.test(str[i])) i++;
+    }
+
+    function parseNode() {
+      skipWs();
+      let name = '';
+      while (i < len && !/[\s(),]/.test(str[i])) {
+        name += str[i++];
+      }
+      skipWs();
+      if (i < len && str[i] === '(') {
+        i++; // '('
+        const children = [];
+        while (i < len) {
+          skipWs();
+          if (str[i] === ')') {
+            i++;
+            break;
+          }
+          children.push(parseNode());
+          skipWs();
+          if (str[i] === ',') i++;
+        }
+        return { label: name, children };
+      }
+      return { label: name, leaf: true };
+    }
+
+    try {
+      return parseNode();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function renderTreeDom(node) {
+    if (!node) return document.createTextNode('');
+    // Lexical leaf like det(the) or n(dog)
+    if (node.children && node.children.length === 1 && node.children[0].leaf) {
+      const el = document.createElement('div');
+      el.className = 'tree-node is-pos';
+      el.innerHTML = `<span class="tree-tag">${node.label}</span><span class="tree-word">${node.children[0].label}</span>`;
+      return el;
+    }
+
+    const el = document.createElement('div');
+    el.className = 'tree-node is-phrase';
+    const tag = document.createElement('span');
+    tag.className = 'tree-tag';
+    tag.textContent = node.label;
+    el.appendChild(tag);
+
+    if (node.children && node.children.length) {
+      const kids = document.createElement('div');
+      kids.className = 'tree-children';
+      node.children.forEach((child) => kids.appendChild(renderTreeDom(child)));
+      el.appendChild(kids);
+    }
+    return el;
+  }
+
+  function renderLexiconChips() {
+    els.lexiconBar.innerHTML = '';
+    if (!state.lexicon) return;
+
+    const groups = [
+      ['Det', state.lexicon.determiners],
+      ['Adj', state.lexicon.adjectives],
+      ['Noun', state.lexicon.nouns],
+      ['Verb', state.lexicon.verbs],
+      ['Prep', state.lexicon.prepositions],
+    ];
+
+    groups.forEach(([label, words]) => {
+      if (!words || !words.length) return;
+      const row = document.createElement('div');
+      row.className = 'lexicon-group';
+      const lbl = document.createElement('span');
+      lbl.className = 'lexicon-label';
+      lbl.textContent = label;
+      row.appendChild(lbl);
+
+      words.forEach((w) => {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'lex-chip';
+        chip.textContent = w;
+        chip.addEventListener('click', () => {
+          const cur = els.grammarSentenceInput.value.trim();
+          els.grammarSentenceInput.value = cur ? `${cur} ${w}` : w;
+          state.grammarCustomText = els.grammarSentenceInput.value;
+          els.grammarSentenceInput.focus();
+        });
+        row.appendChild(chip);
+      });
+      els.lexiconBar.appendChild(row);
     });
-    els.problemCards.forEach((card) => {
-      card.classList.toggle('is-active', card.dataset.problem === problem);
+  }
+
+  function renderGrammarWorkspace(prob, animate = false) {
+    const activeCase = getActiveCase(prob);
+    if (!activeCase) return;
+
+    const isCustom = activeCase.kind === 'custom';
+    const liveResult = state.grammarCache.get(activeCase.id) || null;
+
+    els.grammarCaseTitle.textContent = activeCase.name;
+    els.grammarCaseTag.textContent = activeCase.tag;
+    els.gPrologAlgo.textContent = prob.prolog.algo;
+    els.gElixirAlgo.textContent = prob.elixir.algo;
+
+    if (!state.busy) {
+      els.runBtnLabel.textContent = isCustom ? 'Check' : liveResult ? 'Re-check' : 'Check';
+    }
+
+    els.grammarCustomBox.classList.toggle('is-hidden', !isCustom);
+    els.grammarFilters.classList.toggle('is-hidden', isCustom);
+
+    if (isCustom) {
+      if (els.grammarSentenceInput.value !== state.grammarCustomText) {
+        els.grammarSentenceInput.value = state.grammarCustomText;
+      }
+      renderLexiconChips();
+    }
+
+    // Update filter pills
+    els.grammarFilters.querySelectorAll('.mini-pill').forEach((btn) => {
+      btn.classList.toggle('is-active', btn.dataset.filter === state.grammarFilter);
     });
 
-    const isSudoku = problem === 'sudoku';
-    els.sudokuActions.classList.toggle('is-muted', !isSudoku);
-    els.sudokuView.classList.toggle('is-hidden', !isSudoku);
-    els.emptyView.classList.toggle('is-hidden', isSudoku);
-    els.caseGroups.classList.toggle('is-hidden', !isSudoku);
-    els.panelEmpty.classList.toggle('is-hidden', isSudoku);
-    els.panelCount.textContent = isSudoku ? '7' : '0';
+    // Build rows from either live results OR raw input lines before first run
+    let items = [];
+    if (liveResult && liveResult.prolog && liveResult.prolog.results && liveResult.prolog.results.length) {
+      items = liveResult.prolog.results;
+    } else if (!isCustom && activeCase.lines) {
+      items = activeCase.lines.map((line, i) => ({
+        index: i + 1,
+        sentence: line,
+        valid: null,
+        tree: null,
+        reason: null,
+        line: null,
+      }));
+    }
 
-    if (!isSudoku) {
-      const isGrammar = problem === 'grammar';
-      els.emptyTitle.textContent = isGrammar ? 'Grammar' : 'Mystery';
-      els.emptyIconWrap.className = `empty-icon-wrap ${isGrammar ? 'theme-teal' : 'theme-coral'}`;
-      els.emptyIconSvg.innerHTML = isGrammar
-        ? '<path d="M4 7h16" /><path d="M4 12h10" /><path d="M4 17h13" />'
-        : '<circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" />';
+    const filtered = isCustom
+      ? items
+      : items.filter((it) => {
+          if (state.grammarFilter === 'valid') return it.valid === true;
+          if (state.grammarFilter === 'invalid') return it.valid === false;
+          return true;
+        });
+
+    els.grammarListCard.classList.toggle('is-hidden', isCustom && filtered.length === 0);
+    els.grammarList.innerHTML = '';
+
+    if (filtered.length === 0 && !isCustom) {
+      els.grammarList.innerHTML = `<div class="panel-empty" style="padding: 20px;">No matching sentences</div>`;
+    } else {
+      if (state.grammarSelectedIndex >= filtered.length) state.grammarSelectedIndex = 0;
+      filtered.forEach((item, idx) => {
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.className = `grammar-row${idx === state.grammarSelectedIndex ? ' is-active' : ''}`;
+
+        const pillClass = item.valid === true ? 'is-valid' : item.valid === false ? 'is-invalid' : 'is-pending';
+        const pillText = item.valid === true ? 'VALID' : item.valid === false ? 'INVALID' : `#${item.index}`;
+        const mini = item.valid === true ? 'DCG OK' : item.valid === false ? item.reason : 'Not run';
+
+        row.innerHTML = `
+          <span class="grammar-pill ${pillClass}">${pillText}</span>
+          <span class="grammar-sentence">${item.sentence}</span>
+          <span class="grammar-reason-mini">${mini}</span>
+        `;
+        row.addEventListener('click', () => {
+          state.grammarSelectedIndex = idx;
+          renderGrammarWorkspace(getActiveProblem(), false);
+        });
+        els.grammarList.appendChild(row);
+      });
+    }
+
+    // Parse Tree Inspector for selected sentence
+    const selected = filtered[state.grammarSelectedIndex] || null;
+    if (!selected || selected.valid === null) {
+      els.inspectorLabel.textContent = 'Parse Tree Inspector';
+      els.inspectorBadge.className = 'status-badge';
+      els.inspectorBadge.textContent = 'Ready';
+      els.parseTreeStage.innerHTML = `<div class="code-preview is-muted">${isCustom ? 'Enter a sentence above and click Check (or press Enter) to parse live with prolog/grammar/grammar.pl.' : 'Click Check to parse every sentence live with prolog/grammar/grammar.pl.'}</div>`;
+      els.parseRawTerm.classList.add('is-hidden');
+    } else if (selected.valid) {
+      els.inspectorLabel.textContent = `Parse Tree · "${selected.sentence}"`;
+      els.inspectorBadge.className = 'status-badge is-ok-purple';
+      els.inspectorBadge.textContent = 'VALID';
+      els.parseTreeStage.innerHTML = '';
+      const ast = parsePrologTerm(selected.tree);
+      if (ast) {
+        els.parseTreeStage.appendChild(renderTreeDom(ast));
+      } else {
+        els.parseTreeStage.textContent = selected.tree;
+      }
+      els.parseRawTerm.classList.remove('is-hidden');
+      els.parseRawTerm.textContent = selected.tree;
+    } else {
+      els.inspectorLabel.textContent = `Rejected · "${selected.sentence}"`;
+      els.inspectorBadge.className = 'status-badge is-error';
+      els.inspectorBadge.textContent = 'INVALID';
+      els.parseTreeStage.innerHTML = `<div class="parse-reason-box">Reason: ${selected.reason}</div>`;
+      els.parseRawTerm.classList.remove('is-hidden');
+      els.parseRawTerm.textContent = selected.line;
+    }
+
+    // Grammar Statistics
+    const p = liveResult?.prolog;
+    const e = liveResult?.elixir;
+
+    const pMs = p?.ok && p.timeMs != null ? Math.max(p.timeMs, 0.005) : null;
+    const eMs = e?.ok && e.timeMs != null ? Math.max(e.timeMs, 0.005) : null;
+    const maxGrammarMs = pMs && eMs ? Math.max(pMs, eMs) : null;
+
+    if (p && p.ok) {
+      if (animate) {
+        animateMetric(els.gStatProlog, p.timeMs, 'ms', p.timeMs >= 10 ? 1 : 2);
+      } else {
+        els.gStatProlog.innerHTML = `${formatMs(p.timeMs)}<span class="stat-unit">ms</span>`;
+      }
+      els.gStatValid.textContent = `${p.validCount}/${p.total}`;
+      els.gStatValidLabel.textContent =
+        e && e.ok && e.results?.length === p.results?.length &&
+        p.results.every((r, i) => r.line === e.results[i]?.line)
+          ? 'Valid · Parity'
+          : 'Valid';
+
+      const pPct = maxGrammarMs ? Math.max(10, (pMs / maxGrammarMs) * 100) : 100;
+      setCompareCard(
+        els.gPrologStatus,
+        els.gPrologOutput,
+        els.gPrologBar,
+        'prolog',
+        `${p.validCount}/${p.total} Valid`,
+        'ok',
+        `${prob.prolog.relPath} · ${p.total} checked in ${formatMs(p.timeMs)} ms`,
+        pPct,
+        'purple'
+      );
+    } else {
+      els.gStatProlog.textContent = '—';
+      els.gStatValid.textContent = activeCase.lines?.length ? String(activeCase.lines.length) : '—';
+      els.gStatValidLabel.textContent = isCustom ? 'Live' : 'Lines';
+      setCompareCard(
+        els.gPrologStatus,
+        els.gPrologOutput,
+        els.gPrologBar,
+        'prolog',
+        prob.prolog.implemented ? 'Ready' : 'Pending',
+        '',
+        prob.prolog.implemented ? `${prob.prolog.relPath} (${formatBytes(prob.prolog.size)})` : 'prolog/grammar/grammar.pl is empty',
+        0,
+        'purple'
+      );
+    }
+
+    if (e && e.implemented && e.ok) {
+      if (animate) {
+        animateMetric(els.gStatElixir, e.timeMs, 'ms', e.timeMs >= 10 ? 1 : 2);
+      } else {
+        els.gStatElixir.innerHTML = `${formatMs(e.timeMs)}<span class="stat-unit">ms</span>`;
+      }
+      const ePct = maxGrammarMs ? Math.max(10, (eMs / maxGrammarMs) * 100) : 100;
+      setCompareCard(
+        els.gElixirStatus,
+        els.gElixirOutput,
+        els.gElixirBar,
+        'elixir',
+        `${e.validCount}/${e.total} Valid`,
+        'ok',
+        `${prob.elixir.relPath} · ${e.total || 0} checked in ${formatMs(e.timeMs)} ms`,
+        ePct,
+        'teal'
+      );
+    } else {
+      els.gStatElixir.textContent = '—';
+      setCompareCard(
+        els.gElixirStatus,
+        els.gElixirOutput,
+        els.gElixirBar,
+        'elixir',
+        prob.elixir.implemented ? (e ? e.status : 'Ready') : 'Pending',
+        e && e.implemented && !e.ok ? 'error' : '',
+        e && e.output ? e.output : prob.elixir.implemented ? `${prob.elixir.relPath} (${formatBytes(prob.elixir.size)})` : `${prob.elixir.relPath || 'elixir/grammar/grammar.exs'} is empty (0 B)`,
+        0,
+        'teal'
+      );
+    }
+  }
+
+  /* ------------------------------------------------------------------------
+     3. Generic / Mystery Dynamic Workspace
+     ------------------------------------------------------------------------ */
+  function renderGenericWorkspace(prob) {
+    const activeCase = getActiveCase(prob);
+    const cacheKey = `${prob.id}:${activeCase ? activeCase.id : 'none'}`;
+    const liveResult = state.genericCache.get(cacheKey) || null;
+
+    els.genericTitle.textContent = activeCase ? activeCase.name : prob.name;
+    els.genericTag.textContent = activeCase ? activeCase.tag : prob.statusLabel;
+    els.mPrologAlgo.textContent = prob.prolog.algo;
+    els.mElixirAlgo.textContent = prob.elixir.algo;
+
+    if (!state.busy) {
+      els.runBtnLabel.textContent = 'Run';
+    }
+
+    // Input file preview
+    if (activeCase) {
+      els.genericInputLabel.textContent = `${prob.inputDirRel}/${activeCase.file}`;
+      els.genericInputSize.textContent = formatBytes(activeCase.size);
+      if (activeCase.content && activeCase.content.trim()) {
+        els.genericInputPreview.classList.remove('is-muted');
+        els.genericInputPreview.textContent = activeCase.content;
+      } else {
+        els.genericInputPreview.classList.add('is-muted');
+        els.genericInputPreview.textContent = 'Empty input file (0 bytes). Add test data here and this panel updates automatically.';
+      }
+    } else {
+      els.genericInputLabel.textContent = `${prob.inputDirRel}/`;
+      els.genericInputSize.textContent = '0 files';
+      els.genericInputPreview.classList.add('is-muted');
+      els.genericInputPreview.textContent = `No .txt files in ${prob.inputDirRel}/ yet.`;
+    }
+
+    // Discovered files status grid
+    els.genericStatusGrid.innerHTML = '';
+    const statusItems = [
+      {
+        path: prob.prolog.relPath || `prolog/${prob.id}/${prob.id}.pl`,
+        ready: prob.prolog.implemented,
+        meta: prob.prolog.implemented ? `Ready · ${formatBytes(prob.prolog.size)}` : 'Empty · Not implemented yet',
+      },
+      {
+        path: prob.elixir.relPath || `elixir/${prob.id}/${prob.id}.exs`,
+        ready: prob.elixir.implemented,
+        meta: prob.elixir.implemented ? `Ready · ${formatBytes(prob.elixir.size)}` : 'Empty · Not implemented yet',
+      },
+      {
+        path: `${prob.inputDirRel}/`,
+        ready: prob.populatedFileCount > 0,
+        meta: `${prob.populatedFileCount} of ${prob.fileCount} .txt files populated`,
+      },
+    ];
+
+    statusItems.forEach((item) => {
+      const tile = document.createElement('div');
+      tile.className = `file-status-tile${item.ready ? ' is-ready' : ''}`;
+      tile.innerHTML = `
+        <span class="file-status-path" title="${item.path}">${item.path}</span>
+        <span class="file-status-meta">${item.meta}</span>
+      `;
+      els.genericStatusGrid.appendChild(tile);
+    });
+
+    // Execution stdout/stderr outputs
+    const showOutputs = Boolean(liveResult && (liveResult.prolog.implemented || liveResult.elixir.implemented));
+    els.genericOutputs.classList.toggle('is-hidden', !showOutputs);
+    if (showOutputs) {
+      els.genPrologOutBadge.textContent = liveResult.prolog.status;
+      els.genPrologOutBadge.className = `status-badge ${liveResult.prolog.ok ? 'is-ok-purple' : liveResult.prolog.implemented ? 'is-error' : ''}`;
+      els.genPrologStdout.textContent = liveResult.prolog.stdout || liveResult.prolog.stderr || '(no output)';
+
+      els.genElixirOutBadge.textContent = liveResult.elixir.status;
+      els.genElixirOutBadge.className = `status-badge ${liveResult.elixir.ok ? 'is-ok-teal' : liveResult.elixir.implemented ? 'is-error' : ''}`;
+      els.genElixirStdout.textContent = liveResult.elixir.stdout || liveResult.elixir.stderr || '(no output)';
+    }
+
+    // Right stats column
+    const p = liveResult?.prolog;
+    const e = liveResult?.elixir;
+
+    els.mStatProlog.innerHTML = p?.timeMs != null ? `${formatMs(p.timeMs)}<span class="stat-unit">ms</span>` : '—';
+    els.mStatElixir.innerHTML = e?.timeMs != null ? `${formatMs(e.timeMs)}<span class="stat-unit">ms</span>` : '—';
+    els.mStatStatus.textContent = prob.status === 'ready' ? 'Ready' : `${prob.progress}%`;
+    els.mStatStatusLabel.textContent = prob.statusLabel;
+
+    setCompareCard(
+      els.mPrologStatus,
+      els.mPrologOutput,
+      els.mPrologBar,
+      'prolog',
+      p ? p.status : prob.prolog.implemented ? 'Ready' : 'Pending',
+      p ? (p.ok ? 'ok' : p.implemented ? 'error' : '') : '',
+      p ? p.stdout || p.stderr || 'No output' : prob.prolog.implemented ? prob.prolog.relPath : `prolog/${prob.id}/${prob.id}.pl is empty`,
+      p && p.ok ? 100 : 0,
+      'purple'
+    );
+
+    setCompareCard(
+      els.mElixirStatus,
+      els.mElixirOutput,
+      els.mElixirBar,
+      'elixir',
+      e ? e.status : prob.elixir.implemented ? 'Ready' : 'Pending',
+      e ? (e.ok ? 'ok' : e.implemented ? 'error' : '') : '',
+      e ? e.stdout || e.stderr || 'No output' : prob.elixir.implemented ? prob.elixir.relPath : `elixir/${prob.id}/${prob.id}.exs is empty`,
+      e && e.ok ? 100 : 0,
+      'teal'
+    );
+  }
+
+  /* ------------------------------------------------------------------------
+     Actions: Switch Problem, Switch Case, Live Run, Reset
+     ------------------------------------------------------------------------ */
+  function selectProblem(problemId) {
+    state.problemId = problemId;
+    renderChrome();
+    renderActiveWorkspace(false);
+
+    const prob = getActiveProblem();
+    const activeCase = getActiveCase(prob);
+    if (prob && prob.id === 'grammar' && activeCase && activeCase.kind === 'sentences' && !state.grammarCache.has(activeCase.id)) {
+      runActiveAction();
     }
   }
 
   function selectCase(caseId) {
-    state.caseId = caseId;
-    state.solved = false;
-    state.solIndex = 0;
-    state.selectedCell = caseId === 'custom' ? [0, 0] : null;
-    state.customResult = null;
-    renderCaseList();
-    renderSudokuWorkspace(false);
-  }
+    const prob = getActiveProblem();
+    if (!prob) return;
+    state.caseIdByProblem[prob.id] = caseId;
 
-  function triggerSolve() {
-    if (state.problem !== 'sudoku') return;
-    const activeCase = getActiveCase();
-
-    if (activeCase.kind === 'custom') {
-      state.customResult = solveCustomGrid(state.customGrid, 2);
-      state.solved = true;
+    if (prob.id === 'sudoku') {
       state.solIndex = 0;
-      renderSudokuWorkspace(true);
-      if (!state.customResult.ok) shakeBoard();
-      return;
+      state.selectedCell = caseId === 'custom' ? [0, 0] : null;
+      state.sudokuSolved.delete(caseId);
+    } else if (prob.id === 'grammar') {
+      state.grammarSelectedIndex = 0;
     }
 
-    state.solved = true;
-    renderSudokuWorkspace(true);
+    renderRightPanel();
+    renderActiveWorkspace(false);
 
-    if (activeCase.kind === 'error' || activeCase.kind === 'malformed' || activeCase.kind === 'missing') {
-      shakeBoard();
+    if (prob.id === 'grammar' && caseId !== 'custom' && !state.grammarCache.has(caseId)) {
+      runActiveAction();
     }
   }
 
-  function resetBoard() {
-    if (state.problem !== 'sudoku') return;
-    state.solved = false;
-    state.solIndex = 0;
-    state.customResult = null;
-    renderSudokuWorkspace(false);
-  }
-
-  function shakeBoard() {
-    const frame = state.mode === 'split' ? els.splitBoardFrame : els.singleBoardFrame;
+  function shakeSudokuBoard() {
+    const frame = state.sudokuMode === 'split' ? els.splitBoardFrame : els.singleBoardFrame;
     frame.classList.remove('is-shake');
     void frame.offsetWidth;
     frame.classList.add('is-shake');
   }
 
+  async function runActiveAction() {
+    if (state.busy || !state.online) return;
+    const prob = getActiveProblem();
+    const activeCase = getActiveCase(prob);
+    if (!prob) return;
+
+    if (prob.id === 'sudoku') {
+      if (!activeCase) return;
+      setBusy(true, 'Solving…');
+      try {
+        const payload =
+          activeCase.kind === 'custom'
+            ? { grid: state.customGrid }
+            : { file: activeCase.file };
+
+        const result = await apiPost('/api/sudoku/solve', payload);
+        state.sudokuCache.set(activeCase.id, result);
+        state.sudokuSolved.add(activeCase.id);
+        state.solIndex = 0;
+
+        renderRightPanel();
+        renderSudokuWorkspace(prob, true);
+
+        if (!result.prolog?.ok && !result.elixir?.ok) {
+          shakeSudokuBoard();
+        }
+      } catch (err) {
+        setCompareCard(els.prologStatus, els.prologOutput, els.prologBar, 'prolog', 'Error', 'error', err.message, 100, 'coral');
+        setCompareCard(els.elixirStatus, els.elixirOutput, els.elixirBar, 'elixir', 'Error', 'error', err.message, 100, 'coral');
+      } finally {
+        setBusy(false, 'Re-solve');
+      }
+      return;
+    }
+
+    if (prob.id === 'grammar') {
+      if (!activeCase) return;
+      const isCustom = activeCase.kind === 'custom';
+      const sentence = isCustom ? els.grammarSentenceInput.value.trim() : null;
+      if (isCustom && !sentence) {
+        els.grammarSentenceInput.focus();
+        return;
+      }
+      if (isCustom) state.grammarCustomText = sentence;
+
+      setBusy(true, 'Checking…');
+      try {
+        const payload = isCustom ? { sentence } : { file: activeCase.file };
+        const result = await apiPost('/api/grammar/run', payload);
+        if (result.prolog?.lexicon) {
+          state.lexicon = result.prolog.lexicon;
+        }
+        state.grammarCache.set(activeCase.id, result);
+        state.grammarSelectedIndex = 0;
+        renderRightPanel();
+        renderGrammarWorkspace(prob, true);
+      } catch (err) {
+        setCompareCard(els.gPrologStatus, els.gPrologOutput, els.gPrologBar, 'prolog', 'Error', 'error', err.message, 100, 'coral');
+      } finally {
+        setBusy(false, isCustom ? 'Check' : 'Re-check');
+      }
+      return;
+    }
+
+    // Generic / Mystery runner
+    setBusy(true, 'Running…');
+    try {
+      const payload = { problem: prob.id, ...(activeCase ? { file: activeCase.file } : {}) };
+      const result = await apiPost('/api/problem/run', payload);
+      state.genericCache.set(`${prob.id}:${activeCase ? activeCase.id : 'none'}`, result);
+      renderGenericWorkspace(prob);
+    } catch (err) {
+      setCompareCard(els.mPrologStatus, els.mPrologOutput, els.mPrologBar, 'prolog', 'Error', 'error', err.message, 100, 'coral');
+    } finally {
+      setBusy(false, 'Run');
+    }
+  }
+
+  function resetCurrentView() {
+    const prob = getActiveProblem();
+    const activeCase = getActiveCase(prob);
+    if (!prob || !activeCase) return;
+
+    if (prob.id === 'sudoku') {
+      state.sudokuSolved.delete(activeCase.id);
+      state.solIndex = 0;
+      renderSudokuWorkspace(prob, false);
+    } else if (prob.id === 'grammar') {
+      state.grammarCache.delete(activeCase.id);
+      state.grammarSelectedIndex = 0;
+      renderRightPanel();
+      renderGrammarWorkspace(prob, false);
+    } else {
+      state.genericCache.delete(`${prob.id}:${activeCase.id}`);
+      renderGenericWorkspace(prob);
+    }
+  }
+
   /* ------------------------------------------------------------------------
      Event Listeners
      ------------------------------------------------------------------------ */
-  els.navItems.forEach((btn) => {
-    btn.addEventListener('click', () => selectProblem(btn.dataset.problem));
+  els.refreshBtn.addEventListener('click', () => {
+    loadProject({ clearCaches: true, autoRun: false, refreshRuntimes: true });
   });
 
-  els.problemCards.forEach((card) => {
-    card.addEventListener('click', () => selectProblem(card.dataset.problem));
-  });
+  els.runBtn.addEventListener('click', runActiveAction);
+  els.resetBtn.addEventListener('click', resetCurrentView);
 
   els.segmentBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
-      state.mode = btn.dataset.mode;
-      renderSudokuWorkspace(false);
+      state.sudokuMode = btn.dataset.mode;
+      renderSudokuWorkspace(getActiveProblem(), false);
     });
   });
-
-  els.solBtns.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      state.solIndex = Number(btn.dataset.sol);
-      renderSudokuWorkspace(true);
-    });
-  });
-
-  els.solveBtn.addEventListener('click', triggerSolve);
-  els.resetBtn.addEventListener('click', resetBoard);
 
   els.clearCustomBtn.addEventListener('click', () => {
     state.customGrid = Array.from({ length: 9 }, () => Array(9).fill(0));
-    state.solved = false;
-    state.customResult = null;
+    state.sudokuSolved.delete('custom');
+    state.sudokuCache.delete('custom');
     state.selectedCell = [0, 0];
-    renderSudokuWorkspace(false);
+    renderRightPanel();
+    renderSudokuWorkspace(getActiveProblem(), false);
+  });
+
+  els.grammarFilters.querySelectorAll('.mini-pill').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.grammarFilter = btn.dataset.filter;
+      state.grammarSelectedIndex = 0;
+      renderGrammarWorkspace(getActiveProblem(), false);
+    });
+  });
+
+  els.grammarSentenceInput.addEventListener('input', (e) => {
+    state.grammarCustomText = e.target.value;
+  });
+
+  els.grammarSentenceInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      runActiveAction();
+    }
   });
 
   // Keyboard editing for Custom Sudoku & quick navigation
   document.addEventListener('keydown', (e) => {
-    if (state.problem !== 'sudoku') return;
-    const activeCase = getActiveCase();
+    if (document.activeElement === els.grammarSentenceInput) return;
+
+    const prob = getActiveProblem();
+    if (!prob || prob.id !== 'sudoku') return;
+    const activeCase = getActiveCase(prob);
+    if (!activeCase) return;
 
     if (e.key === 'Enter') {
-      triggerSolve();
+      runActiveAction();
       return;
     }
 
     if (!state.selectedCell) return;
-    let [r, c] = state.selectedCell;
+    const [r, c] = state.selectedCell;
 
     if (e.key === 'ArrowUp') {
       e.preventDefault();
       state.selectedCell = [(r + 8) % 9, c];
-      renderSudokuWorkspace(false);
+      renderSudokuWorkspace(prob, false);
       return;
     }
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       state.selectedCell = [(r + 1) % 9, c];
-      renderSudokuWorkspace(false);
+      renderSudokuWorkspace(prob, false);
       return;
     }
     if (e.key === 'ArrowLeft') {
       e.preventDefault();
       state.selectedCell = [r, (c + 8) % 9];
-      renderSudokuWorkspace(false);
+      renderSudokuWorkspace(prob, false);
       return;
     }
     if (e.key === 'ArrowRight') {
       e.preventDefault();
       state.selectedCell = [r, (c + 1) % 9];
-      renderSudokuWorkspace(false);
+      renderSudokuWorkspace(prob, false);
       return;
     }
 
-    if (activeCase.kind === 'custom' && !state.solved) {
+    if (activeCase.kind === 'custom' && !state.sudokuSolved.has('custom')) {
       if (/^[1-9]$/.test(e.key)) {
         state.customGrid[r][c] = Number(e.key);
-        renderSudokuWorkspace(false);
+        renderSudokuWorkspace(prob, false);
       } else if (e.key === 'Backspace' || e.key === 'Delete' || e.key === '0') {
         state.customGrid[r][c] = 0;
-        renderSudokuWorkspace(false);
+        renderSudokuWorkspace(prob, false);
       }
     }
   });
 
   /* ------------------------------------------------------------------------
-     Initial Render (cascades Easy solve smoothly after entrance)
+     Boot
      ------------------------------------------------------------------------ */
-  renderCaseList();
-  renderSudokuWorkspace(false);
-  setTimeout(() => {
-    if (state.problem === 'sudoku' && state.caseId === 'easy' && !state.solved) {
-      triggerSolve();
-    }
-  }, 380);
+  connectLiveEvents();
+  loadProject({ clearCaches: true, autoRun: true });
 })();
