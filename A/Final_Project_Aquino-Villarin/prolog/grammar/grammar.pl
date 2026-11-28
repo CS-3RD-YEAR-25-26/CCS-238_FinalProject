@@ -172,9 +172,11 @@ classify(_, invalid('does not match the grammar')).
 % Lowercases the line and splits it on spaces and tabs. The third
 % argument of split_string/4 lists characters to strip from both ends
 % of each piece, which removes punctuation like "dog." -> "dog".
+% \x22\ and \x27\ are the double and single quote characters,
+% written by their character codes.
 tokenize(Line, Words) :-
     string_lower(Line, Lower),
-    split_string(Lower, " \t", " \t.,!?;:\"'()-", Pieces),
+    split_string(Lower, " \t", " \t.,!?;:\x22\\x27\()-", Pieces),
     exclude(==(""), Pieces, NonEmpty),
     maplist(atom_string, Words, NonEmpty).
 
