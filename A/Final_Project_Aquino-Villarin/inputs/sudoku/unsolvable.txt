@@ -1,0 +1,11 @@
+# Locally Valid, Globally Unsolvable Sudoku (cell (1,1) has zero valid digits)
+# Shared input file read by both Prolog and Elixir Sudoku solvers
+0 2 3 4 5 6 7 8 9
+1 0 0 0 0 0 0 0 0
+0 0 0 0 0 0 0 0 0
+0 0 0 0 0 0 0 0 0
+0 0 0 0 0 0 0 0 0
+0 0 0 0 0 0 0 0 0
+0 0 0 0 0 0 0 0 0
+0 0 0 0 0 0 0 0 0
+0 0 0 0 0 0 0 0 0
