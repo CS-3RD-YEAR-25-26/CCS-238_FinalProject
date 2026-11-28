@@ -1,0 +1,111 @@
+smalltalk results
+
+========================
+
+PROGRAM 1
+
+========================
+
+=== Part A: new methods on the built-in Integer class ===
+21 double      = 42
+6 isPerfect    = true
+28 isPerfect   = true
+12 isPerfect   = false
+
+=== Part B: value -> class -> class class -> class class class ===
+42 -> SmallInteger -> SmallInteger class -> Metaclass
+Object: 1 error: The program attempted to divide a number by zero
+ZeroDivide(Exception)>>signal (ExcHandling.st:254)
+SmallInteger(Number)>>zeroDivide (SysExcept.st:1426)
+Fraction>>setNumerator:setDenominator: (Fraction.st:485)
+Fraction class>>numerator:denominator: (Fraction.st:66)
+Fraction>>- (Fraction.st:151)
+FloatD(Float)>>printOn:special: (Float.st:533)
+FloatD(Float)>>printOn: (Float.st:436)
+FloatD(Object)>>printString (Object.st:534)
+optimized [] in UndefinedObject>>executeStatements (program1_object_model.st:51)
+optimized [] in UndefinedObject>>executeStatements (program1_object_model.st:57)
+OrderedCollection>>do: (OrderColl.st:67)
+UndefinedObject>>executeStatements (program1_object_model.st:56)
+"Global garbage collection... done"
+
+=== Part C: ifTrue:ifFalse: is just a message ===
+then-branch
+sent to true
+sent to false
+
+=== Part D: nil is an object ===
+nil isNil      = true
+nil class      = UndefinedObject
+nil foo       -> caught: nil does not understand #foo
+
+=================================
+
+PROGRAM 2
+
+=================================
+
+=== Part 1: own each / map / inject / findFirst ===
+1 2 3 4 5 
+myMap (x * x)         = OrderedCollection (1 4 9 16 25 )
+myInject (sum)        = 15
+myFindFirst (> 3)     = 4
+myFindFirst (> 99)    = nil
+
+=== Part 2: closures keep private state ===
+counterA (3 calls)     = 4 on the 4th call
+counterB (1 call)      = 2 on the 2nd call
+shared pair: inc twice, read = 2
+
+=== Part 3: non-local return with ^ ===
+returned early at 2
+escaped block -> BadReturn: return from a dead method context
+
+=== Part 4: custom control structure ===
+myTimes: iteration 1
+myTimes: iteration 2
+myTimes: iteration 3
+
+[:a :b | a] numArgs      = 2
+[:a :b | a] class        = BlockClosure
+
+========================
+
+PROGRAM 3
+
+=== Part 1: polymorphic areas (all inputs valid) ===
+Object: 1 error: The program attempted to divide a number by zero
+ZeroDivide(Exception)>>signal (ExcHandling.st:254)
+SmallInteger(Number)>>zeroDivide (SysExcept.st:1426)
+Fraction>>setNumerator:setDenominator: (Fraction.st:485)
+Fraction class>>numerator:denominator: (Fraction.st:66)
+Fraction>>- (Fraction.st:151)
+FloatD(Float)>>printOn:special: (Float.st:533)
+FloatD(Float)>>printOn: (Float.st:436)
+FloatD(Object)>>printString (Object.st:534)
+Circle(Shape)>>describe (program3_typing.st:19)
+optimized [] in UndefinedObject>>executeStatements (program3_typing.st:62)
+Array(SequenceableCollection)>>do: (SeqCollect.st:827)
+UndefinedObject>>executeStatements (program3_typing.st:62)
+"Global garbage collection... done"
+
+=== Part 2: odd inputs, errors found at RUNTIME ===
+Circle -> RUNTIME ZeroDivide: The program attempted to divide a number by zero
+Tile -> area 4
+Ghost -> RUNTIME MessageNotUnderstood: did not understand #area
+UndefinedObject -> RUNTIME MessageNotUnderstood: did not understand #area
+Circle -> RUNTIME MessageNotUnderstood: did not understand #*
+Shape -> RUNTIME SubclassResponsibility: method is responsibility of a subclass
+
+=== Part 3: guarding with respondsTo: ===
+Circle responds to #area
+Tile responds to #area
+Ghost does NOT respond to #area
+UndefinedObject does NOT respond to #area
+Circle responds to #area
+Shape responds to #area
+
+=== Part 4: late failure ===
+constructed Circle radius: 'ten'  -> no error yet
+first use of area  -> 'ten' does not understand #*
+
