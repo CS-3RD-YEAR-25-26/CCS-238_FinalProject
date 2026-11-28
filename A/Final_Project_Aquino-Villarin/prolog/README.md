@@ -130,7 +130,7 @@ The subject and verb must agree in number (`the dog sleeps`, `the dogs sleep`), 
 
 ### Output Format
 
-One line per sentence:
+The terminal shows each result with its parse tree drawn as an indented outline. The output file has one line per sentence:
 ```
 STATUS | sentence | parse tree or reason
 ```
@@ -212,7 +212,7 @@ Names are case-insensitive. Blank lines are skipped.
 
 ### Output Format
 
-One line per case:
+The terminal shows each result with a suspect / weapon / room table for solved cases. The output file has one line per case:
 ```
 STATUS | case | culprit | details
 ```

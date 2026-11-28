@@ -291,21 +291,26 @@ defmodule Mystery do
 
   # Errors from the case file come back from read_case/1 as
   # {:error, message}. try/rescue only catches unexpected crashes, such
-  # as a file that exists but cannot be opened, so one bad case becomes
-  # an ERROR line and the program carries on with the next case.
-  def case_line(file) do
+  # as a file that exists but cannot be opened, so one bad case gives an
+  # error result and the program carries on with the next case.
+  def case_result(file) do
     name = file |> Path.basename() |> Path.rootname()
 
-    {status, culprit, details} =
+    outcome =
       try do
         case read_case(file) do
-          {:ok, c} -> c |> solve() |> describe()
-          {:error, message} -> {"ERROR", "-", message}
+          {:ok, c} -> solve(c)
+          {:error, message} -> {:error, message}
         end
       rescue
-        _ -> {"ERROR", "-", "unexpected error while reading or solving the case"}
+        _ -> {:error, "unexpected error while reading or solving the case"}
       end
 
+    {name, outcome}
+  end
+
+  def case_line({name, outcome}) do
+    {status, culprit, details} = describe(outcome)
     "#{status} | #{name} | #{culprit} | #{details}"
   end
 
@@ -318,6 +323,38 @@ defmodule Mystery do
 
   defp describe({:partial, who}), do: {"PARTIAL", "culprit: #{who}", "other details are not certain"}
   defp describe(:ambiguous), do: {"AMBIGUOUS", "-", "more than one suspect fits the clues"}
+  defp describe({:error, message}), do: {"ERROR", "-", message}
+
+  # Prints one result in the terminal. A solved case shows who had what
+  # in a table; every other result shows its message.
+  def show({name, outcome}) do
+    {status, culprit, details} = describe(outcome)
+    IO.puts("#{name}: #{status}")
+    if culprit != "-", do: IO.puts("  #{culprit}")
+
+    case outcome do
+      {:solved, {people, _who}} ->
+        IO.puts("")
+        show_table(people)
+
+      _ ->
+        IO.puts("  #{details}")
+    end
+
+    IO.puts("")
+  end
+
+  # Each column is as wide as its longest entry plus two spaces.
+  # String.pad_trailing/2 adds spaces on the right up to that width.
+  defp show_table(people) do
+    rows = [{"suspect", "weapon", "room"} | people]
+    width1 = rows |> Enum.map(&String.length(elem(&1, 0))) |> Enum.max()
+    width2 = rows |> Enum.map(&String.length(elem(&1, 1))) |> Enum.max()
+
+    Enum.each(rows, fn {a, b, c} ->
+      IO.puts("  " <> String.pad_trailing(a, width1 + 2) <> String.pad_trailing(b, width2 + 2) <> c)
+    end)
+  end
 
   # ---------------------------------------------------------------------
   # Running
@@ -335,18 +372,18 @@ defmodule Mystery do
       |> File.ls!()
       |> Enum.filter(&(String.downcase(Path.extname(&1)) == ".txt"))
       |> Enum.sort()
-      |> Enum.map(&case_line(Path.join(input_dir, &1)))
+      |> Enum.map(&case_result(Path.join(input_dir, &1)))
 
     File.mkdir_p!(output_dir)
-    File.write!(Path.join(output_dir, "mystery.txt"), Enum.map_join(results, &(&1 <> "\n")))
-    Enum.each(results, &IO.puts/1)
+    File.write!(Path.join(output_dir, "mystery.txt"), Enum.map_join(results, &(case_line(&1) <> "\n")))
+    Enum.each(results, &show/1)
   end
 
   # With no arguments every case in inputs/mystery is solved and saved.
   # Otherwise each argument is treated as a case file and its result is
   # only printed.
   def main([]), do: solve_all()
-  def main(files), do: Enum.each(files, &(&1 |> case_line() |> IO.puts()))
+  def main(files), do: Enum.each(files, &(&1 |> case_result() |> show()))
 end
 
 # System.argv() is the list of words typed after the file name.

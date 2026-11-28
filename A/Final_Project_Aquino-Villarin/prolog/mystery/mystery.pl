@@ -232,18 +232,16 @@ known_name(Name, N, All) :-
 
 % catch(Goal, Error, Recovery) runs Goal. If Goal throws, Error is
 % unified with what was thrown and Recovery runs instead, so one bad
-% case becomes an ERROR line and the program carries on with the next
+% case gives an error result and the program carries on with the next
 % case.
-case_line(File0, Text) :-
+case_result(File0, Name-Outcome) :-
     prolog_to_os_filename(File, File0),
     file_base_name(File, Base),
     file_name_extension(Name, _, Base),
     catch(( read_case(File, Case),
-            solve(Case, Result),
-            describe(Result, Status, Culprit, Details) ),
+            solve(Case, Outcome) ),
           Error,
-          ( error_text(Error, Details), Status = "ERROR", Culprit = "-" )),
-    format(string(Text), "~w | ~w | ~w | ~w", [Status, Name, Culprit, Details]).
+          ( error_text(Error, Msg), Outcome = error(Msg) )).
 
 % Errors thrown by this program carry their own message. Anything else
 % (running out of memory, a file that cannot be opened) gets a general
@@ -251,6 +249,10 @@ case_line(File0, Text) :-
 error_text(case_error(Msg), Msg) :- !.
 error_text(error(resource_error(_), _), "case is too large to solve") :- !.
 error_text(_, "unexpected error while reading or solving the case").
+
+case_line(Name-Outcome, Text) :-
+    describe(Outcome, Status, Culprit, Details),
+    format(string(Text), "~w | ~w | ~w | ~w", [Status, Name, Culprit, Details]).
 
 describe(none, "NO SOLUTION", "-", "the clues contradict each other").
 describe(solved(People-Who), "SOLVED", Culprit, Details) :-
@@ -260,9 +262,45 @@ describe(solved(People-Who), "SOLVED", Culprit, Details) :-
 describe(partial(Who), "PARTIAL", Culprit, "other details are not certain") :-
     format(string(Culprit), "culprit: ~w", [Who]).
 describe(ambiguous, "AMBIGUOUS", "-", "more than one suspect fits the clues").
+describe(error(Msg), "ERROR", "-", Msg).
 
 person_text(person(S, W, R), Text) :-
     format(string(Text), "~w: ~w, ~w", [S, W, R]).
+
+% Prints one result in the terminal. A solved case shows who had what
+% in a table; every other result shows its message.
+show(Name-Outcome) :-
+    describe(Outcome, Status, Culprit, Details),
+    format("~w: ~w~n", [Name, Status]),
+    (   Culprit \== "-"
+    ->  format("  ~w~n", [Culprit])
+    ;   true
+    ),
+    (   Outcome = solved(People-_)
+    ->  nl,
+        show_table(People)
+    ;   format("  ~w~n", [Details])
+    ),
+    nl.
+
+% Each column is as wide as its longest entry plus two spaces. In
+% format/2, ~t~*| fills with spaces up to the column number given in
+% the argument list, which lines the columns up.
+show_table(People) :-
+    maplist([person(S, W, R), [S, W, R]]>>true, People, Rows0),
+    Rows = [[suspect, weapon, room]|Rows0],
+    column_width(Rows, 1, Width1),
+    column_width(Rows, 2, Width2),
+    Stop1 is 2 + Width1 + 2,
+    Stop2 is Stop1 + Width2 + 2,
+    forall(member([A, B, C], Rows),
+           format("  ~w~t~*|~w~t~*|~w~n", [A, Stop1, B, Stop2, C])).
+
+column_width(Rows, N, Width) :-
+    findall(Length,
+            ( member(Row, Rows), nth1(N, Row, Item), atom_length(Item, Length) ),
+            Lengths),
+    max_list(Lengths, Width).
 
 
 % ---------------------------------------------------------------------
@@ -277,7 +315,7 @@ main :-
     (   Args == []
     ->  solve_all
     ;   forall(member(File, Args),
-               ( case_line(File, Text), format("~w~n", [Text]) ))
+               ( case_result(File, Result), show(Result) ))
     ).
 
 % directory_files/2 lists the folder, and include/3 keeps only the
@@ -293,10 +331,11 @@ solve_all :-
     include([F]>>file_name_extension(_, txt, F), Files, CaseFiles0),
     msort(CaseFiles0, CaseFiles),
     maplist([F, Path]>>atomic_list_concat([InDir, '/', F], Path), CaseFiles, Paths),
-    maplist(case_line, Paths, Results),
+    maplist(case_result, Paths, Results),
+    maplist(case_line, Results, Texts),
     make_directory_path(OutDir),
     setup_call_cleanup(
         open(OutFile, write, Out),
-        forall(member(R, Results), format(Out, "~w~n", [R])),
+        forall(member(T, Texts), format(Out, "~w~n", [T])),
         close(Out)),
-    forall(member(R, Results), format("~w~n", [R])).
+    forall(member(R, Results), show(R)).
