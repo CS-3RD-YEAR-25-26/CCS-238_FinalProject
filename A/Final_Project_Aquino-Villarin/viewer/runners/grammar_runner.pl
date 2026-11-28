@@ -52,7 +52,7 @@ run_sentence_mode(Dict) :-
 run_file_mode(Dict) :-
     getenv('VIEWER_FILE_PATH', FilePath),
     (   exists_file(FilePath)
-    ->  read_lines(FilePath, Lines),
+    ->  read_lines_bom_safe(FilePath, Lines),
         get_time(T0),
         eval_lines(Lines, 1, Items),
         get_time(T1),
@@ -82,6 +82,15 @@ run_file_mode(Dict) :-
             error: Msg
         }
     ).
+
+read_lines_bom_safe(File, Lines) :-
+    read_file_to_string(File, Content0, []),
+    (   sub_string(Content0, 0, 1, After, "\uFEFF")
+    ->  sub_string(Content0, 1, After, 0, Content)
+    ;   Content = Content0
+    ),
+    split_string(Content, "\n", " \t\r", Raw),
+    exclude(==(""), Raw, Lines).
 
 eval_lines([], _, []).
 eval_lines([Line|Rest], Idx, [Item|Items]) :-

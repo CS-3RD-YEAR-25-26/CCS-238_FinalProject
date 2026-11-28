@@ -453,11 +453,11 @@ button:focus-visible,
 }
 
 .card-teal {
-  background: var(--teal);
+  background: #4F9AA3;
 }
 
 .card-coral {
-  background: var(--coral);
+  background: #E6683C;
 }
 
 .card-top {
@@ -937,6 +937,7 @@ button:focus-visible,
   flex-direction: column;
   justify-content: space-between;
   min-height: 94px;
+  min-width: 0;
   transition: transform 0.22s var(--ease-spring), background 0.22s;
 }
 
@@ -946,13 +947,15 @@ button:focus-visible,
 
 .stat-value {
   font-family: var(--font-display);
-  font-size: clamp(24px, 2.2vw, 32px);
+  font-size: clamp(19px, 1.9vw, 28px);
   font-weight: 500;
   letter-spacing: -0.035em;
   color: var(--ink-primary);
   font-variant-numeric: tabular-nums;
   line-height: 1.05;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .stat-unit {
@@ -1103,71 +1106,6 @@ button:focus-visible,
 }
 
 /* ==========================================================================
-   Empty State for Grammar & Mystery (Chaart Dashed Widget Aesthetic)
-   ========================================================================== */
-
-.empty-view {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px 0;
-  animation: fadeSlideIn 0.35s var(--ease-out) both;
-}
-
-.empty-dashed-box {
-  width: 100%;
-  min-height: 310px;
-  border: 1.5px dashed #DFDBE8;
-  border-radius: 22px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  background: #FDFCFE;
-}
-
-.empty-icon-wrap {
-  width: 52px;
-  height: 52px;
-  border-radius: 16px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: 4px;
-}
-
-.empty-icon-wrap.theme-teal {
-  background: var(--teal-soft);
-  color: var(--teal-text);
-}
-
-.empty-icon-wrap.theme-coral {
-  background: var(--coral-soft);
-  color: var(--coral-text);
-}
-
-.empty-icon-wrap svg {
-  width: 24px;
-  height: 24px;
-}
-
-.empty-title {
-  font-family: var(--font-display);
-  font-size: 26px;
-  font-weight: 500;
-  letter-spacing: -0.025em;
-  color: var(--ink-primary);
-}
-
-.empty-caption {
-  font-size: 12px;
-  font-weight: 400;
-  color: var(--ink-muted);
-}
-
-/* ==========================================================================
    Right Warm-Cream Panel (Chaart Calendar-Inspired Cases List)
    ========================================================================== */
 
@@ -1178,6 +1116,9 @@ button:focus-visible,
   display: flex;
   flex-direction: column;
   gap: 26px;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
 }
 
 .panel-header {
@@ -1234,9 +1175,9 @@ button:focus-visible,
 
 .case-row {
   display: grid;
-  grid-template-columns: 52px 3.5px minmax(0, 1fr);
+  grid-template-columns: 68px 3.5px minmax(0, 1fr);
   align-items: center;
-  gap: 12px;
+  gap: 11px;
   padding: 10px 10px;
   border-radius: 14px;
   text-align: left;
@@ -1254,11 +1195,14 @@ button:focus-visible,
 
 .case-metric {
   font-family: var(--font-display);
-  font-size: 14px;
+  font-size: 12.5px;
   font-weight: 500;
   color: var(--ink-primary);
   font-variant-numeric: tabular-nums;
   text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .case-bar {
@@ -1458,12 +1402,6 @@ button:focus-visible,
 }
 
 /* Right panel live footer */
-.right-panel {
-  min-height: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
-}
-
 .panel-footer {
   margin-top: auto;
   padding: 12px 6px 0;
@@ -1502,7 +1440,8 @@ button:focus-visible,
   width: calc((100% - 6px) / 2);
 }
 
-.grammar-view .section-bar {
+.grammar-view .section-bar,
+.mystery-view .section-bar {
   flex-wrap: wrap;
 }
 
@@ -1513,22 +1452,12 @@ button:focus-visible,
   gap: 8px;
 }
 
-.case-metric {
-  font-size: 12.5px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.case-row {
-  grid-template-columns: 58px 3.5px minmax(0, 1fr);
-}
-
 /* ==========================================================================
-   Grammar Live Workspace
+   Grammar, Mystery & Generic Live Workspaces
    ========================================================================== */
 
 .grammar-view,
+.mystery-view,
 .generic-view {
   display: grid;
   grid-template-columns: minmax(330px, 1.18fr) minmax(240px, 0.82fr);
@@ -1538,6 +1467,7 @@ button:focus-visible,
 }
 
 .grammar-main,
+.mystery-main,
 .generic-main {
   display: flex;
   flex-direction: column;
@@ -1813,7 +1743,231 @@ button:focus-visible,
 }
 
 /* ==========================================================================
-   Generic / Mystery Workspace
+   Mystery Live Workspace
+   ========================================================================== */
+
+.mystery-custom-box,
+.mystery-card {
+  background: var(--surface-white);
+  border: 1px solid var(--border-hairline);
+  border-radius: 18px;
+  padding: 16px 18px;
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.mystery-presets-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.mystery-presets {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mystery-presets-row .text-action {
+  margin-left: auto;
+}
+
+.mystery-textarea {
+  width: 100%;
+  min-height: 156px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1.5px solid var(--border-grid);
+  background: var(--surface-tile);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--ink-primary);
+  resize: vertical;
+  outline: none;
+  transition: border-color 0.2s, background 0.2s;
+}
+
+.mystery-textarea:focus {
+  border-color: var(--coral);
+  background: var(--surface-white);
+}
+
+.mystery-verdict-banner {
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.45;
+  background: var(--surface-tile);
+  color: var(--ink-secondary);
+}
+
+.mystery-verdict-banner.is-solved-purple {
+  background: var(--purple-soft);
+  color: var(--purple);
+}
+
+.mystery-verdict-banner.is-solved-teal {
+  background: var(--teal-soft);
+  color: var(--teal-text);
+}
+
+.mystery-verdict-banner.is-warn {
+  background: var(--coral-soft);
+  color: var(--coral-text);
+}
+
+.mystery-culprit-name {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--ink-primary);
+}
+
+.mystery-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border-grid);
+  border-radius: 12px;
+}
+
+.mystery-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.mystery-table th {
+  text-align: left;
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-muted);
+  background: var(--surface-tile);
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--border-grid);
+}
+
+.mystery-table td {
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--border-hairline);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--ink-primary);
+}
+
+.mystery-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.mystery-table tbody tr.is-culprit-row {
+  background: var(--coral-soft);
+}
+
+.mystery-table tbody tr.is-culprit-row td:first-child {
+  font-weight: 600;
+  color: var(--coral-text);
+}
+
+.culprit-dot-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 99px;
+  font-family: var(--font-body);
+  font-size: 9.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  background: var(--coral);
+  color: #FFFFFF;
+  vertical-align: middle;
+}
+
+.mystery-entities {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.mystery-entity-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mystery-entity-label {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-muted);
+  min-width: 66px;
+}
+
+.entity-chip {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  padding: 3px 9px;
+  border-radius: 99px;
+  background: var(--surface-tile);
+  color: var(--ink-secondary);
+}
+
+.entity-chip.is-target {
+  background: var(--coral-soft);
+  color: var(--coral-text);
+  font-weight: 600;
+}
+
+.mystery-clues-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border-hairline);
+}
+
+.mystery-clue-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--ink-secondary);
+}
+
+.clue-badge {
+  font-family: var(--font-body);
+  font-size: 9.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 2px 7px;
+  border-radius: 99px;
+  min-width: 44px;
+  text-align: center;
+}
+
+.clue-badge.is-same {
+  background: var(--teal-soft);
+  color: var(--teal-text);
+}
+
+.clue-badge.is-not {
+  background: var(--coral-soft);
+  color: var(--coral-text);
+}
+
+/* ==========================================================================
+   Generic Workspace
    ========================================================================== */
 
 .generic-card {
@@ -1903,6 +2057,7 @@ button:focus-visible,
 @media (max-width: 1180px) {
 
   .grammar-view,
+  .mystery-view,
   .generic-view {
     grid-template-columns: 1fr;
     gap: 24px;

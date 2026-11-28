@@ -23,6 +23,62 @@
       '<path d="M4 6a2 2 0 0 1 2-2h5l2 2h5a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6z" />',
   };
 
+  const MYSTERY_PRESETS = {
+    solved: [
+      'suspects: frontend_dev, backend_dev, tester',
+      'weapons: npm_update, merge_conflict, database_reset',
+      'rooms: cict_lab, boarding_house, library',
+      '',
+      'same database_reset cict_lab',
+      'not tester cict_lab',
+      'same frontend_dev npm_update',
+      'not frontend_dev library',
+      '',
+      'culprit: database_reset',
+    ].join('\n'),
+    partial: [
+      'suspects: alice, bob, carol',
+      'weapons: wrench, rope, dagger',
+      'rooms: kitchen, study, patio',
+      '',
+      'same alice wrench',
+      'not bob study',
+      '',
+      'culprit: wrench',
+    ].join('\n'),
+    ambiguous: [
+      'suspects: alice, bob, carol',
+      'weapons: wrench, rope, dagger',
+      'rooms: kitchen, study, patio',
+      '',
+      'not alice wrench',
+      '',
+      'culprit: wrench',
+    ].join('\n'),
+    contradiction: [
+      'suspects: frontend_dev, backend_dev, tester',
+      'weapons: npm_update, merge_conflict, database_reset',
+      'rooms: cict_lab, boarding_house, library',
+      '',
+      'same frontend_dev npm_update',
+      'same npm_update boarding_house',
+      'same backend_dev merge_conflict',
+      'not backend_dev library',
+      'not tester library',
+      '',
+      'culprit: database_reset',
+    ].join('\n'),
+    error: [
+      'suspects: alice, bob, carol',
+      'weapons: wrench, rope, dagger',
+      'rooms: kitchen, study, patio',
+      '',
+      'same alice ghost_room',
+      '',
+      'culprit: wrench',
+    ].join('\n'),
+  };
+
   /* ------------------------------------------------------------------------
      Application State (Zero Hardcoded Benchmarks)
      ------------------------------------------------------------------------ */
@@ -30,6 +86,7 @@
     project: null,
     online: false,
     busy: false,
+    requestSeq: 0,
 
     problemId: 'sudoku',
     caseIdByProblem: {},
@@ -51,7 +108,12 @@
     lexicon: null,
     lexiconLoading: false,
 
-    // Generic / Mystery state
+    // Mystery view state
+    mysteryLang: 'prolog', // 'prolog' | 'elixir'
+    mysteryCustomText: MYSTERY_PRESETS.solved,
+    mysteryCache: new Map(), // caseId -> live response from /api/mystery/run
+
+    // Generic fallback state
     genericCache: new Map(), // `${problemId}:${caseId}` -> live response from /api/problem/run
   };
 
@@ -108,6 +170,7 @@
     grammarFilters: document.getElementById('grammarFilters'),
     grammarCustomBox: document.getElementById('grammarCustomBox'),
     grammarSentenceInput: document.getElementById('grammarSentenceInput'),
+    clearGrammarBtn: document.getElementById('clearGrammarBtn'),
     lexiconBar: document.getElementById('lexiconBar'),
     grammarListCard: document.getElementById('grammarListCard'),
     grammarList: document.getElementById('grammarList'),
@@ -129,7 +192,40 @@
     gPrologBar: document.getElementById('gPrologBar'),
     gElixirBar: document.getElementById('gElixirBar'),
 
-    // Generic / Mystery elements
+    // Mystery elements
+    mysteryView: document.getElementById('mysteryView'),
+    mysteryCaseTitle: document.getElementById('mysteryCaseTitle'),
+    mysteryCaseTag: document.getElementById('mysteryCaseTag'),
+    mysteryLangBtns: document.querySelectorAll('[data-mystery-lang]'),
+    mysteryLangThumb: document.getElementById('mysteryLangThumb'),
+    mysteryCustomBox: document.getElementById('mysteryCustomBox'),
+    mysteryPresets: document.getElementById('mysteryPresets'),
+    clearMysteryBtn: document.getElementById('clearMysteryBtn'),
+    mysteryCaseInput: document.getElementById('mysteryCaseInput'),
+    mysteryVerdictTitle: document.getElementById('mysteryVerdictTitle'),
+    mysteryVerdictBadge: document.getElementById('mysteryVerdictBadge'),
+    mysteryCulpritBanner: document.getElementById('mysteryCulpritBanner'),
+    mysteryTableWrap: document.getElementById('mysteryTableWrap'),
+    mysteryTableBody: document.getElementById('mysteryTableBody'),
+    mysteryRawLine: document.getElementById('mysteryRawLine'),
+    mysteryCluesCard: document.getElementById('mysteryCluesCard'),
+    mysteryTargetPill: document.getElementById('mysteryTargetPill'),
+    mysteryEntities: document.getElementById('mysteryEntities'),
+    mysteryCluesList: document.getElementById('mysteryCluesList'),
+    myStatProlog: document.getElementById('myStatProlog'),
+    myStatElixir: document.getElementById('myStatElixir'),
+    myStatParity: document.getElementById('myStatParity'),
+    myStatParityLabel: document.getElementById('myStatParityLabel'),
+    myPrologAlgo: document.getElementById('myPrologAlgo'),
+    myElixirAlgo: document.getElementById('myElixirAlgo'),
+    myPrologStatus: document.getElementById('myPrologStatus'),
+    myElixirStatus: document.getElementById('myElixirStatus'),
+    myPrologOutput: document.getElementById('myPrologOutput'),
+    myElixirOutput: document.getElementById('myElixirOutput'),
+    myPrologBar: document.getElementById('myPrologBar'),
+    myElixirBar: document.getElementById('myElixirBar'),
+
+    // Generic elements
     genericView: document.getElementById('genericView'),
     genericTitle: document.getElementById('genericTitle'),
     genericTag: document.getElementById('genericTag'),
@@ -308,6 +404,7 @@
         state.sudokuCache.clear();
         state.sudokuSolved.clear();
         state.grammarCache.clear();
+        state.mysteryCache.clear();
         state.genericCache.clear();
         state.lexicon = null;
       }
@@ -326,6 +423,8 @@
         if (prob && prob.id === 'sudoku' && activeCase && activeCase.kind !== 'custom') {
           await runActiveAction();
         } else if (prob && prob.id === 'grammar' && activeCase && activeCase.kind === 'sentences') {
+          await runActiveAction();
+        } else if (prob && prob.id === 'mystery' && activeCase && activeCase.kind === 'case') {
           await runActiveAction();
         }
       }
@@ -350,8 +449,11 @@
             const wasGrammarRun =
               state.problemId === 'grammar' &&
               state.grammarCache.has(state.caseIdByProblem.grammar);
+            const wasMysteryRun =
+              state.problemId === 'mystery' &&
+              state.mysteryCache.has(state.caseIdByProblem.mystery);
 
-            loadProject({ clearCaches: true, autoRun: wasSudokuSolved || wasGrammarRun });
+            loadProject({ clearCaches: true, autoRun: wasSudokuSolved || wasGrammarRun || wasMysteryRun });
           }
         } catch (_) { }
       };
@@ -432,23 +534,58 @@
     return { lang: preferred, res: null };
   }
 
+  function getActiveMysteryEngineResult(liveResult) {
+    if (!liveResult) return { lang: state.mysteryLang, res: null };
+    const preferred = state.mysteryLang === 'elixir' ? 'elixir' : 'prolog';
+    const fallback = preferred === 'prolog' ? 'elixir' : 'prolog';
+
+    if (liveResult[preferred]?.ok) {
+      return { lang: preferred, res: liveResult[preferred] };
+    }
+    if (liveResult[fallback]?.ok) {
+      return { lang: fallback, res: liveResult[fallback] };
+    }
+    return { lang: preferred, res: liveResult[preferred] || liveResult[fallback] || null };
+  }
+
   function getDynamicCaseMetric(prob, item) {
     if (prob.id === 'sudoku') {
       const cached = state.sudokuCache.get(item.id);
       if (cached) {
-        if (cached.elixir?.ok && cached.elixir.timeMs != null) {
-          return `${formatMs(cached.elixir.timeMs)} ms`;
-        }
-        if (cached.prolog?.ok && cached.prolog.timeMs != null) {
+        const pOk = cached.prolog?.ok && cached.prolog.timeMs != null;
+        const eOk = cached.elixir?.ok && cached.elixir.timeMs != null;
+        if (state.sudokuMode === 'prolog' && pOk) {
           return `${formatMs(cached.prolog.timeMs)} ms`;
         }
-        return 'Error';
+        if (state.sudokuMode === 'elixir' && eOk) {
+          return `${formatMs(cached.elixir.timeMs)} ms`;
+        }
+        if (pOk && eOk) {
+          return `${formatMs(Math.min(cached.prolog.timeMs, cached.elixir.timeMs))} ms`;
+        }
+        if (pOk) return `${formatMs(cached.prolog.timeMs)} ms`;
+        if (eOk) return `${formatMs(cached.elixir.timeMs)} ms`;
+        if (item.kind === 'malformed' || item.kind === 'missing') return item.metric;
+        return cached.prolog?.status || cached.elixir?.status || item.metric;
       }
     } else if (prob.id === 'grammar') {
       const cached = state.grammarCache.get(item.id);
       const active = getActiveGrammarEngineResult(cached);
       if (active.res && active.res.ok) {
         return `${active.res.validCount}/${active.res.total} OK`;
+      }
+    } else if (prob.id === 'mystery') {
+      const cached = state.mysteryCache.get(item.id);
+      const active = getActiveMysteryEngineResult(cached);
+      if (active.res && active.res.ok) {
+        const shortMap = {
+          SOLVED: 'Solved',
+          PARTIAL: 'Partial',
+          AMBIGUOUS: 'Ambig.',
+          'NO SOLUTION': 'No Sol',
+          ERROR: 'Error',
+        };
+        return shortMap[active.res.status] || active.res.status;
       }
     }
     return item.metric;
@@ -527,16 +664,20 @@
 
     const isSudoku = prob.id === 'sudoku';
     const isGrammar = prob.id === 'grammar';
-    const isGeneric = !isSudoku && !isGrammar;
+    const isMystery = prob.id === 'mystery';
+    const isGeneric = !isSudoku && !isGrammar && !isMystery;
 
     els.sudokuView.classList.toggle('is-hidden', !isSudoku);
     els.grammarView.classList.toggle('is-hidden', !isGrammar);
+    els.mysteryView.classList.toggle('is-hidden', !isMystery);
     els.genericView.classList.toggle('is-hidden', !isGeneric);
 
     if (isSudoku) {
       renderSudokuWorkspace(prob, animate);
     } else if (isGrammar) {
       renderGrammarWorkspace(prob, animate);
+    } else if (isMystery) {
+      renderMysteryWorkspace(prob, animate);
     } else {
       renderGenericWorkspace(prob, animate);
     }
@@ -618,7 +759,7 @@
           cell.classList.add('is-conflict');
         }
 
-        if (!container.classList.contains('is-compact') && selR !== -1) {
+        if ((!container.classList.contains('is-compact') || editable) && selR !== -1) {
           const samePeer =
             r === selR ||
             c === selC ||
@@ -687,20 +828,21 @@
     els.prologAlgo.textContent = prob.prolog.algo;
     els.elixirAlgo.textContent = prob.elixir.algo;
 
-    if (isCustom) {
-      const clues = state.customGrid.flat().filter(Boolean).length;
-      els.caseTag.textContent = `${clues} clues`;
-    } else if (solved && liveResult) {
+    const clueCount = isCustom
+      ? state.customGrid.flat().filter(Boolean).length
+      : activeCase.clues;
+
+    if (solved && liveResult) {
       const ref = liveResult.prolog?.ok ? liveResult.prolog : liveResult.elixir;
       if (ref && ref.ok) {
         els.caseTag.textContent = ref.unique
-          ? `${activeCase.clues} clues · Unique`
-          : `${ref.solutionCount}${ref.hasMore ? '+' : ''} solutions`;
+          ? `${clueCount} clues · Unique`
+          : `${clueCount} clues · ${ref.solutionCount}${ref.hasMore ? '+' : ''} sols`;
       } else {
-        els.caseTag.textContent = activeCase.tag;
+        els.caseTag.textContent = isCustom ? `${clueCount} clues` : activeCase.tag;
       }
     } else {
-      els.caseTag.textContent = activeCase.tag;
+      els.caseTag.textContent = isCustom ? `${clueCount} clues` : activeCase.tag;
     }
 
     if (!state.busy) {
@@ -745,14 +887,17 @@
     const diffSet = solved && prologSol && elixirSol ? computeDiffSet(prologSol, elixirSol) : null;
     let activeSingleDiff = null;
 
+    const showConflicts = solved || activeCase.kind === 'error' || isCustom ? conflicts : [];
+
     if (showSplit) {
       buildGridCells(els.prologSplitGrid, {
         inputGrid,
         solvedGrid: prologSol,
         lang: 'prolog',
-        conflicts: solved ? conflicts : [],
+        conflicts: showConflicts,
         diffSet,
         animate,
+        editable: isCustom && !solved,
         malformed: activeCase.kind === 'malformed',
         missingFileName: activeCase.file,
       });
@@ -760,9 +905,10 @@
         inputGrid,
         solvedGrid: elixirSol,
         lang: 'elixir',
-        conflicts: solved ? conflicts : [],
+        conflicts: showConflicts,
         diffSet,
         animate,
+        editable: isCustom && !solved,
         malformed: activeCase.kind === 'malformed',
         missingFileName: activeCase.file,
       });
@@ -780,7 +926,7 @@
         inputGrid,
         solvedGrid: activeSol,
         lang,
-        conflicts: solved || activeCase.kind === 'error' || isCustom ? conflicts : [],
+        conflicts: showConflicts,
         diffSet: activeSingleDiff,
         animate,
         editable: isCustom && !solved,
@@ -844,17 +990,18 @@
       const eMs = Math.max(e.timeMs, 0.01);
       const elixirFaster = pMs >= eMs;
       const ratio = elixirFaster ? pMs / eMs : eMs / pMs;
+      const isTie = Math.abs(pMs - eMs) < 0.005 || ratio < 1.05;
 
       if (animate) {
         animateMetric(els.statProlog, p.timeMs, 'ms', p.timeMs >= 100 ? 0 : 1);
         animateMetric(els.statElixir, e.timeMs, 'ms', e.timeMs >= 100 ? 0 : 1);
-        animateMetric(els.statDelta, ratio, '×', 1);
+        animateMetric(els.statDelta, isTie ? 1.0 : ratio, '×', 1);
       } else {
         els.statProlog.innerHTML = `${formatMs(p.timeMs)}<span class="stat-unit">ms</span>`;
         els.statElixir.innerHTML = `${formatMs(e.timeMs)}<span class="stat-unit">ms</span>`;
-        els.statDelta.innerHTML = `${ratio.toFixed(1)}<span class="stat-unit">×</span>`;
+        els.statDelta.innerHTML = `${(isTie ? 1.0 : ratio).toFixed(1)}<span class="stat-unit">×</span>`;
       }
-      els.statDeltaLabel.textContent = elixirFaster ? 'Elixir faster' : 'Prolog faster';
+      els.statDeltaLabel.textContent = isTie ? 'Same speed' : elixirFaster ? 'Elixir faster' : 'Prolog faster';
 
       const maxTime = Math.max(pMs, eMs);
       const pPct = Math.max(8, (pMs / maxTime) * 100);
@@ -1015,7 +1162,11 @@
     const liveResult = state.grammarCache.get(activeCase.id) || null;
 
     els.grammarCaseTitle.textContent = activeCase.name;
-    els.grammarCaseTag.textContent = activeCase.tag;
+    els.grammarCaseTag.textContent = isCustom
+      ? state.grammarLang === 'elixir'
+        ? 'Live CPS'
+        : 'Live DCG'
+      : activeCase.tag;
     els.gPrologAlgo.textContent = prob.prolog.algo;
     els.gElixirAlgo.textContent = prob.elixir.algo;
 
@@ -1176,6 +1327,7 @@
       );
     } else {
       els.gStatProlog.textContent = '—';
+      const pErrText = p && (p.output || p.error);
       setCompareCard(
         els.gPrologStatus,
         els.gPrologOutput,
@@ -1183,7 +1335,7 @@
         'prolog',
         prob.prolog.implemented ? (p ? p.status : 'Ready') : 'Pending',
         p && p.implemented && !p.ok ? 'error' : '',
-        p && p.output ? p.output : prob.prolog.implemented ? `${prob.prolog.relPath} (${formatBytes(prob.prolog.size)})` : 'prolog/grammar/grammar.pl is empty',
+        pErrText || (prob.prolog.implemented ? `${prob.prolog.relPath} (${formatBytes(prob.prolog.size)})` : 'prolog/grammar/grammar.pl is empty'),
         0,
         'purple'
       );
@@ -1209,6 +1361,7 @@
       );
     } else {
       els.gStatElixir.textContent = '—';
+      const eErrText = e && (e.output || e.error);
       setCompareCard(
         els.gElixirStatus,
         els.gElixirOutput,
@@ -1216,7 +1369,7 @@
         'elixir',
         prob.elixir.implemented ? (e ? e.status : 'Ready') : 'Pending',
         e && e.implemented && !e.ok ? 'error' : '',
-        e && e.output ? e.output : prob.elixir.implemented ? `${prob.elixir.relPath} (${formatBytes(prob.elixir.size)})` : `${prob.elixir.relPath || 'elixir/grammar/grammar.exs'} is empty (0 B)`,
+        eErrText || (prob.elixir.implemented ? `${prob.elixir.relPath} (${formatBytes(prob.elixir.size)})` : `${prob.elixir.relPath || 'elixir/grammar/grammar.exs'} is empty (0 B)`),
         0,
         'teal'
       );
@@ -1224,9 +1377,312 @@
   }
 
   /* ------------------------------------------------------------------------
-     3. Generic / Mystery Dynamic Workspace
+     3. Mystery Live Workspace
      ------------------------------------------------------------------------ */
-  function renderGenericWorkspace(prob) {
+  function parseMysteryTextClient(raw) {
+    const suspects = [];
+    const weapons = [];
+    const rooms = [];
+    const clues = [];
+    let targetItem = null;
+
+    for (const rawLine of String(raw || '').split(/\r?\n/)) {
+      const line = rawLine.trim();
+      if (!line) continue;
+      const colonIdx = line.indexOf(':');
+      if (colonIdx !== -1) {
+        const key = line.slice(0, colonIdx).trim().toLowerCase();
+        const parts = line
+          .slice(colonIdx + 1)
+          .split(',')
+          .map((p) => p.trim().toLowerCase())
+          .filter(Boolean);
+        if (key === 'suspects') suspects.push(...parts);
+        else if (key === 'weapons') weapons.push(...parts);
+        else if (key === 'rooms') rooms.push(...parts);
+        else if (key === 'culprit' && parts.length === 1) targetItem = parts[0];
+      } else {
+        const words = line.toLowerCase().split(/[ \t]+/).filter(Boolean);
+        if (words.length === 3 && (words[0] === 'same' || words[0] === 'not')) {
+          clues.push({ type: words[0], a: words[1], b: words[2] });
+        }
+      }
+    }
+    return { suspects, weapons, rooms, clues, targetItem };
+  }
+
+  function mysteryBadgeType(res) {
+    if (!res || !res.ok) return 'error';
+    if (res.status === 'SOLVED' || res.status === 'PARTIAL') return 'ok';
+    return 'error';
+  }
+
+  function renderMysteryWorkspace(prob, animate = false) {
+    const activeCase = getActiveCase(prob);
+    if (!activeCase) return;
+
+    const isCustom = activeCase.kind === 'custom';
+    const liveResult = state.mysteryCache.get(activeCase.id) || null;
+    const activeEngine = getActiveMysteryEngineResult(liveResult);
+    const displayedLang = activeEngine.lang;
+    const activeRes = activeEngine.res;
+
+    els.mysteryCaseTitle.textContent = activeCase.name;
+    els.myPrologAlgo.textContent = prob.prolog.algo;
+    els.myElixirAlgo.textContent = prob.elixir.algo;
+
+    if (activeRes && activeRes.ok) {
+      els.mysteryCaseTag.textContent = activeRes.status;
+    } else {
+      els.mysteryCaseTag.textContent = activeCase.tag;
+    }
+
+    if (!state.busy) {
+      els.runBtnLabel.textContent = isCustom ? 'Solve' : liveResult ? 'Re-solve' : 'Solve';
+    }
+
+    // Engine toggle thumb
+    const mLangIndex = state.mysteryLang === 'elixir' ? 1 : 0;
+    if (els.mysteryLangThumb) {
+      els.mysteryLangThumb.style.transform = `translateX(${mLangIndex * 100}%)`;
+    }
+    els.mysteryLangBtns.forEach((btn) => {
+      const active = btn.dataset.mysteryLang === state.mysteryLang;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-selected', String(active));
+    });
+
+    // Custom case editor visibility
+    els.mysteryCustomBox.classList.toggle('is-hidden', !isCustom);
+    if (isCustom && els.mysteryCaseInput.value !== state.mysteryCustomText) {
+      els.mysteryCaseInput.value = state.mysteryCustomText;
+    }
+
+    // Entities & Clues card (live parsed result preferred, else file/custom preview)
+    const parsed = (activeRes && activeRes.parsed) || (isCustom ? parseMysteryTextClient(state.mysteryCustomText) : activeCase.parsed);
+    els.mysteryEntities.innerHTML = '';
+    els.mysteryCluesList.innerHTML = '';
+
+    if (parsed && (parsed.suspects?.length || parsed.weapons?.length || parsed.rooms?.length || parsed.clues?.length)) {
+      els.mysteryCluesCard.classList.remove('is-hidden');
+      els.mysteryTargetPill.textContent = parsed.targetItem ? `culprit: ${parsed.targetItem}` : 'No target';
+
+      const groups = [
+        ['Suspects', parsed.suspects || []],
+        ['Weapons', parsed.weapons || []],
+        ['Rooms', parsed.rooms || []],
+      ];
+      groups.forEach(([label, items]) => {
+        if (!items.length) return;
+        const row = document.createElement('div');
+        row.className = 'mystery-entity-row';
+        const lbl = document.createElement('span');
+        lbl.className = 'mystery-entity-label';
+        lbl.textContent = label;
+        row.appendChild(lbl);
+
+        items.forEach((name) => {
+          const chip = document.createElement('span');
+          chip.className = `entity-chip${name === parsed.targetItem ? ' is-target' : ''}`;
+          chip.textContent = name;
+          row.appendChild(chip);
+        });
+        els.mysteryEntities.appendChild(row);
+      });
+
+      if (parsed.clues && parsed.clues.length) {
+        parsed.clues.forEach((clue) => {
+          const row = document.createElement('div');
+          row.className = 'mystery-clue-row';
+          const badge = document.createElement('span');
+          badge.className = `clue-badge ${clue.type === 'same' ? 'is-same' : 'is-not'}`;
+          badge.textContent = clue.type;
+          const pair = document.createElement('span');
+          pair.textContent = `${clue.a}  ·  ${clue.b}`;
+          row.appendChild(badge);
+          row.appendChild(pair);
+          els.mysteryCluesList.appendChild(row);
+        });
+      }
+    } else {
+      els.mysteryCluesCard.classList.toggle('is-hidden', isCustom);
+      els.mysteryTargetPill.textContent = 'Empty';
+    }
+
+    // Verdict & Assignment Table
+    const engineLabel = displayedLang === 'elixir' ? 'Elixir' : 'Prolog';
+    if (!activeRes) {
+      els.mysteryVerdictTitle.textContent = 'Deduction Verdict';
+      els.mysteryVerdictBadge.className = 'status-badge';
+      els.mysteryVerdictBadge.textContent = 'Ready';
+      els.mysteryCulpritBanner.className = 'mystery-verdict-banner';
+      els.mysteryCulpritBanner.textContent = isCustom
+        ? 'Edit the case above or choose a preset, then click Solve (or press Ctrl+Enter).'
+        : 'Click Solve to deduce the culprit live with Prolog (mystery.pl) & Elixir (mystery.exs).';
+      els.mysteryTableWrap.classList.add('is-hidden');
+      els.mysteryRawLine.classList.add('is-hidden');
+    } else {
+      const st = activeRes.status || 'ERROR';
+      const isPositive = st === 'SOLVED' || st === 'PARTIAL';
+      els.mysteryVerdictTitle.textContent = `Deduction Verdict (${engineLabel})`;
+      els.mysteryVerdictBadge.className = `status-badge ${
+        isPositive ? (displayedLang === 'elixir' ? 'is-ok-teal' : 'is-ok-purple') : 'is-error'
+      }`;
+      els.mysteryVerdictBadge.textContent = st;
+
+      els.mysteryCulpritBanner.className = `mystery-verdict-banner ${
+        isPositive ? (displayedLang === 'elixir' ? 'is-solved-teal' : 'is-solved-purple') : 'is-warn'
+      }`;
+      els.mysteryCulpritBanner.innerHTML = '';
+
+      if (st === 'SOLVED' && activeRes.culprit) {
+        els.mysteryCulpritBanner.appendChild(document.createTextNode('Unique solution found — culprit is '));
+        const span = document.createElement('span');
+        span.className = 'mystery-culprit-name';
+        span.textContent = activeRes.culprit;
+        els.mysteryCulpritBanner.appendChild(span);
+      } else if (st === 'PARTIAL' && activeRes.culprit) {
+        els.mysteryCulpritBanner.appendChild(document.createTextNode('Culprit is certain: '));
+        const span = document.createElement('span');
+        span.className = 'mystery-culprit-name';
+        span.textContent = activeRes.culprit;
+        els.mysteryCulpritBanner.appendChild(span);
+        els.mysteryCulpritBanner.appendChild(document.createTextNode(' — other details are not certain.'));
+      } else {
+        els.mysteryCulpritBanner.textContent = activeRes.details || activeRes.error || activeRes.output || 'No result';
+      }
+
+      const assignments = activeRes.assignments || [];
+      if (st === 'SOLVED' && assignments.length) {
+        els.mysteryTableWrap.classList.remove('is-hidden');
+        els.mysteryTableBody.innerHTML = '';
+        assignments.forEach((row) => {
+          const tr = document.createElement('tr');
+          const isCulprit = row.suspect === activeRes.culprit;
+          if (isCulprit) tr.className = 'is-culprit-row';
+
+          const tdS = document.createElement('td');
+          tdS.textContent = row.suspect;
+          if (isCulprit) {
+            const tag = document.createElement('span');
+            tag.className = 'culprit-dot-tag';
+            tag.textContent = 'Culprit';
+            tdS.appendChild(tag);
+          }
+          const tdW = document.createElement('td');
+          tdW.textContent = row.weapon;
+          const tdR = document.createElement('td');
+          tdR.textContent = row.room;
+
+          tr.appendChild(tdS);
+          tr.appendChild(tdW);
+          tr.appendChild(tdR);
+          els.mysteryTableBody.appendChild(tr);
+        });
+      } else {
+        els.mysteryTableWrap.classList.add('is-hidden');
+      }
+
+      if (activeRes.line) {
+        els.mysteryRawLine.classList.remove('is-hidden');
+        els.mysteryRawLine.textContent = activeRes.line;
+      } else {
+        els.mysteryRawLine.classList.add('is-hidden');
+      }
+    }
+
+    // Mystery Statistics
+    const p = liveResult?.prolog;
+    const e = liveResult?.elixir;
+    const pMs = p?.ok && p.timeMs != null ? Math.max(p.timeMs, 0.005) : null;
+    const eMs = e?.ok && e.timeMs != null ? Math.max(e.timeMs, 0.005) : null;
+    const maxMyMs = pMs && eMs ? Math.max(pMs, eMs) : null;
+
+    if (p?.ok && e?.ok) {
+      const parity = p.line === e.line;
+      els.myStatParity.textContent = parity ? 'Match' : 'Diff';
+      els.myStatParityLabel.textContent = parity ? 'Output Parity' : 'Mismatch';
+    } else if (activeRes && activeRes.ok) {
+      els.myStatParity.textContent = activeRes.status === 'NO SOLUTION' ? 'None' : activeRes.status;
+      els.myStatParityLabel.textContent = engineLabel;
+    } else {
+      els.myStatParity.textContent = 'Live';
+      els.myStatParityLabel.textContent = 'Ready';
+    }
+
+    if (p && p.ok) {
+      if (animate && p.timeMs != null) {
+        animateMetric(els.myStatProlog, p.timeMs, 'ms', p.timeMs >= 10 ? 1 : 2);
+      } else {
+        els.myStatProlog.innerHTML = p.timeMs != null ? `${formatMs(p.timeMs)}<span class="stat-unit">ms</span>` : '—';
+      }
+      const pPct = maxMyMs ? Math.max(10, (pMs / maxMyMs) * 100) : 100;
+      const pBadge = mysteryBadgeType(p);
+      setCompareCard(
+        els.myPrologStatus,
+        els.myPrologOutput,
+        els.myPrologBar,
+        'prolog',
+        p.status,
+        pBadge,
+        p.line || p.details || 'OK',
+        pPct,
+        pBadge === 'ok' ? 'purple' : 'coral'
+      );
+    } else {
+      els.myStatProlog.textContent = '—';
+      setCompareCard(
+        els.myPrologStatus,
+        els.myPrologOutput,
+        els.myPrologBar,
+        'prolog',
+        prob.prolog.implemented ? (p ? p.status : 'Ready') : 'Pending',
+        p && p.implemented && !p.ok ? 'error' : '',
+        (p && (p.output || p.error)) || (prob.prolog.implemented ? `${prob.prolog.relPath} (${formatBytes(prob.prolog.size)})` : 'prolog/mystery/mystery.pl is empty'),
+        0,
+        'purple'
+      );
+    }
+
+    if (e && e.ok) {
+      if (animate && e.timeMs != null) {
+        animateMetric(els.myStatElixir, e.timeMs, 'ms', e.timeMs >= 10 ? 1 : 2);
+      } else {
+        els.myStatElixir.innerHTML = e.timeMs != null ? `${formatMs(e.timeMs)}<span class="stat-unit">ms</span>` : '—';
+      }
+      const ePct = maxMyMs ? Math.max(10, (eMs / maxMyMs) * 100) : 100;
+      const eBadge = mysteryBadgeType(e);
+      setCompareCard(
+        els.myElixirStatus,
+        els.myElixirOutput,
+        els.myElixirBar,
+        'elixir',
+        e.status,
+        eBadge,
+        e.line || e.details || 'OK',
+        ePct,
+        eBadge === 'ok' ? 'teal' : 'coral'
+      );
+    } else {
+      els.myStatElixir.textContent = '—';
+      setCompareCard(
+        els.myElixirStatus,
+        els.myElixirOutput,
+        els.myElixirBar,
+        'elixir',
+        prob.elixir.implemented ? (e ? e.status : 'Ready') : 'Pending',
+        e && e.implemented && !e.ok ? 'error' : '',
+        (e && (e.output || e.error)) || (prob.elixir.implemented ? `${prob.elixir.relPath} (${formatBytes(prob.elixir.size)})` : 'elixir/mystery/mystery.exs is empty'),
+        0,
+        'teal'
+      );
+    }
+  }
+
+  /* ------------------------------------------------------------------------
+     4. Generic Dynamic Workspace (for newly added custom problem folders)
+     ------------------------------------------------------------------------ */
+  function renderGenericWorkspace(prob, animate = false) {
     const activeCase = getActiveCase(prob);
     const cacheKey = `${prob.id}:${activeCase ? activeCase.id : 'none'}`;
     const liveResult = state.genericCache.get(cacheKey) || null;
@@ -1309,8 +1765,16 @@
     const eMs = e?.ok && e.timeMs != null ? Math.max(e.timeMs, 0.01) : null;
     const maxGenMs = pMs && eMs ? Math.max(pMs, eMs) : null;
 
-    els.mStatProlog.innerHTML = p?.timeMs != null ? `${formatMs(p.timeMs)}<span class="stat-unit">ms</span>` : '—';
-    els.mStatElixir.innerHTML = e?.timeMs != null ? `${formatMs(e.timeMs)}<span class="stat-unit">ms</span>` : '—';
+    if (animate && p?.timeMs != null) {
+      animateMetric(els.mStatProlog, p.timeMs, 'ms', p.timeMs >= 100 ? 0 : 1);
+    } else {
+      els.mStatProlog.innerHTML = p?.timeMs != null ? `${formatMs(p.timeMs)}<span class="stat-unit">ms</span>` : '—';
+    }
+    if (animate && e?.timeMs != null) {
+      animateMetric(els.mStatElixir, e.timeMs, 'ms', e.timeMs >= 100 ? 0 : 1);
+    } else {
+      els.mStatElixir.innerHTML = e?.timeMs != null ? `${formatMs(e.timeMs)}<span class="stat-unit">ms</span>` : '—';
+    }
 
     if (els.mStatPrologLabel) {
       const pIsWall = p?.timingKind === 'process';
@@ -1366,6 +1830,8 @@
     const activeCase = getActiveCase(prob);
     if (prob && prob.id === 'grammar' && activeCase && activeCase.kind === 'sentences' && !state.grammarCache.has(activeCase.id)) {
       runActiveAction();
+    } else if (prob && prob.id === 'mystery' && activeCase && activeCase.kind === 'case' && !state.mysteryCache.has(activeCase.id)) {
+      runActiveAction();
     }
   }
 
@@ -1387,6 +1853,8 @@
 
     if (prob.id === 'grammar' && caseId !== 'custom' && !state.grammarCache.has(caseId)) {
       runActiveAction();
+    } else if (prob.id === 'mystery' && caseId !== 'custom' && !state.mysteryCache.has(caseId)) {
+      runActiveAction();
     }
   }
 
@@ -1397,13 +1865,23 @@
     frame.classList.add('is-shake');
   }
 
+  function isStillActive(reqProbId, reqCaseId) {
+    const curProb = getActiveProblem();
+    const curCase = getActiveCase(curProb);
+    return Boolean(curProb && curProb.id === reqProbId && (curCase ? curCase.id : null) === reqCaseId);
+  }
+
   async function runActiveAction() {
-    if (state.busy || !state.online) return;
+    if (!state.online) return;
     const prob = getActiveProblem();
     const activeCase = getActiveCase(prob);
     if (!prob) return;
 
-    if (prob.id === 'sudoku') {
+    const reqProbId = prob.id;
+    const reqCaseId = activeCase ? activeCase.id : null;
+    const reqSeq = ++state.requestSeq;
+
+    if (reqProbId === 'sudoku') {
       if (!activeCase) return;
       setBusy(true, 'Solving…');
       try {
@@ -1413,26 +1891,34 @@
             : { file: activeCase.file };
 
         const result = await apiPost('/api/sudoku/solve', payload);
-        state.sudokuCache.set(activeCase.id, result);
-        state.sudokuSolved.add(activeCase.id);
-        state.solIndex = 0;
+        state.sudokuCache.set(reqCaseId, result);
+        state.sudokuSolved.add(reqCaseId);
 
-        renderRightPanel();
-        renderSudokuWorkspace(prob, true);
-
-        if (!result.prolog?.ok && !result.elixir?.ok) {
-          shakeSudokuBoard();
+        if (reqSeq === state.requestSeq && isStillActive(reqProbId, reqCaseId)) {
+          state.solIndex = 0;
+          renderRightPanel();
+          renderSudokuWorkspace(getActiveProblem(), true);
+          if (!result.prolog?.ok && !result.elixir?.ok) {
+            shakeSudokuBoard();
+          }
+        } else if (getActiveProblem()?.id === 'sudoku') {
+          renderRightPanel();
         }
       } catch (err) {
-        setCompareCard(els.prologStatus, els.prologOutput, els.prologBar, 'prolog', 'Error', 'error', err.message, 100, 'coral');
-        setCompareCard(els.elixirStatus, els.elixirOutput, els.elixirBar, 'elixir', 'Error', 'error', err.message, 100, 'coral');
+        if (reqSeq === state.requestSeq && isStillActive(reqProbId, reqCaseId)) {
+          setCompareCard(els.prologStatus, els.prologOutput, els.prologBar, 'prolog', 'Error', 'error', err.message, 100, 'coral');
+          setCompareCard(els.elixirStatus, els.elixirOutput, els.elixirBar, 'elixir', 'Error', 'error', err.message, 100, 'coral');
+        }
       } finally {
-        setBusy(false, 'Re-solve');
+        if (reqSeq === state.requestSeq) {
+          setBusy(false, isStillActive(reqProbId, reqCaseId) ? 'Re-solve' : undefined);
+          if (!isStillActive(reqProbId, reqCaseId)) renderActiveWorkspace(false);
+        }
       }
       return;
     }
 
-    if (prob.id === 'grammar') {
+    if (reqProbId === 'grammar') {
       if (!activeCase) return;
       const isCustom = activeCase.kind === 'custom';
       const sentence = isCustom ? els.grammarSentenceInput.value.trim() : null;
@@ -1450,29 +1936,84 @@
         if (liveLexicon) {
           state.lexicon = liveLexicon;
         }
-        state.grammarCache.set(activeCase.id, result);
-        state.grammarSelectedIndex = 0;
-        renderRightPanel();
-        renderGrammarWorkspace(prob, true);
+        state.grammarCache.set(reqCaseId, result);
+
+        if (reqSeq === state.requestSeq && isStillActive(reqProbId, reqCaseId)) {
+          state.grammarSelectedIndex = 0;
+          renderRightPanel();
+          renderGrammarWorkspace(getActiveProblem(), true);
+        } else if (getActiveProblem()?.id === 'grammar') {
+          renderRightPanel();
+        }
       } catch (err) {
-        setCompareCard(els.gPrologStatus, els.gPrologOutput, els.gPrologBar, 'prolog', 'Error', 'error', err.message, 100, 'coral');
+        if (reqSeq === state.requestSeq && isStillActive(reqProbId, reqCaseId)) {
+          setCompareCard(els.gPrologStatus, els.gPrologOutput, els.gPrologBar, 'prolog', 'Error', 'error', err.message, 100, 'coral');
+          setCompareCard(els.gElixirStatus, els.gElixirOutput, els.gElixirBar, 'elixir', 'Error', 'error', err.message, 100, 'coral');
+        }
       } finally {
-        setBusy(false, isCustom ? 'Check' : 'Re-check');
+        if (reqSeq === state.requestSeq) {
+          setBusy(false, isStillActive(reqProbId, reqCaseId) ? (isCustom ? 'Check' : 'Re-check') : undefined);
+          if (!isStillActive(reqProbId, reqCaseId)) renderActiveWorkspace(false);
+        }
       }
       return;
     }
 
-    // Generic / Mystery runner
+    if (reqProbId === 'mystery') {
+      if (!activeCase) return;
+      const isCustom = activeCase.kind === 'custom';
+      const content = isCustom ? els.mysteryCaseInput.value : null;
+      if (isCustom && !content.trim()) {
+        els.mysteryCaseInput.focus();
+        return;
+      }
+      if (isCustom) state.mysteryCustomText = content;
+
+      setBusy(true, 'Solving…');
+      try {
+        const payload = isCustom ? { content } : { file: activeCase.file };
+        const result = await apiPost('/api/mystery/run', payload);
+        state.mysteryCache.set(reqCaseId, result);
+
+        if (reqSeq === state.requestSeq && isStillActive(reqProbId, reqCaseId)) {
+          renderRightPanel();
+          renderMysteryWorkspace(getActiveProblem(), true);
+        } else if (getActiveProblem()?.id === 'mystery') {
+          renderRightPanel();
+        }
+      } catch (err) {
+        if (reqSeq === state.requestSeq && isStillActive(reqProbId, reqCaseId)) {
+          setCompareCard(els.myPrologStatus, els.myPrologOutput, els.myPrologBar, 'prolog', 'Error', 'error', err.message, 100, 'coral');
+          setCompareCard(els.myElixirStatus, els.myElixirOutput, els.myElixirBar, 'elixir', 'Error', 'error', err.message, 100, 'coral');
+        }
+      } finally {
+        if (reqSeq === state.requestSeq) {
+          setBusy(false, isStillActive(reqProbId, reqCaseId) ? (isCustom ? 'Solve' : 'Re-solve') : undefined);
+          if (!isStillActive(reqProbId, reqCaseId)) renderActiveWorkspace(false);
+        }
+      }
+      return;
+    }
+
+    // Generic fallback runner
     setBusy(true, 'Running…');
     try {
-      const payload = { problem: prob.id, ...(activeCase ? { file: activeCase.file } : {}) };
+      const payload = { problem: reqProbId, ...(activeCase ? { file: activeCase.file } : {}) };
       const result = await apiPost('/api/problem/run', payload);
-      state.genericCache.set(`${prob.id}:${activeCase ? activeCase.id : 'none'}`, result);
-      renderGenericWorkspace(prob);
+      state.genericCache.set(`${reqProbId}:${reqCaseId || 'none'}`, result);
+      if (reqSeq === state.requestSeq && isStillActive(reqProbId, reqCaseId)) {
+        renderGenericWorkspace(getActiveProblem(), true);
+      }
     } catch (err) {
-      setCompareCard(els.mPrologStatus, els.mPrologOutput, els.mPrologBar, 'prolog', 'Error', 'error', err.message, 100, 'coral');
+      if (reqSeq === state.requestSeq && isStillActive(reqProbId, reqCaseId)) {
+        setCompareCard(els.mPrologStatus, els.mPrologOutput, els.mPrologBar, 'prolog', 'Error', 'error', err.message, 100, 'coral');
+        setCompareCard(els.mElixirStatus, els.mElixirOutput, els.mElixirBar, 'elixir', 'Error', 'error', err.message, 100, 'coral');
+      }
     } finally {
-      setBusy(false, 'Run');
+      if (reqSeq === state.requestSeq) {
+        setBusy(false, isStillActive(reqProbId, reqCaseId) ? 'Run' : undefined);
+        if (!isStillActive(reqProbId, reqCaseId)) renderActiveWorkspace(false);
+      }
     }
   }
 
@@ -1484,15 +2025,20 @@
     if (prob.id === 'sudoku') {
       state.sudokuSolved.delete(activeCase.id);
       state.solIndex = 0;
+      renderRightPanel();
       renderSudokuWorkspace(prob, false);
     } else if (prob.id === 'grammar') {
       state.grammarCache.delete(activeCase.id);
       state.grammarSelectedIndex = 0;
       renderRightPanel();
       renderGrammarWorkspace(prob, false);
+    } else if (prob.id === 'mystery') {
+      state.mysteryCache.delete(activeCase.id);
+      renderRightPanel();
+      renderMysteryWorkspace(prob, false);
     } else {
       state.genericCache.delete(`${prob.id}:${activeCase.id}`);
-      renderGenericWorkspace(prob);
+      renderGenericWorkspace(prob, false);
     }
   }
 
@@ -1509,6 +2055,7 @@
   els.segmentBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
       state.sudokuMode = btn.dataset.mode;
+      renderRightPanel();
       renderSudokuWorkspace(getActiveProblem(), false);
     });
   });
@@ -1549,9 +2096,60 @@
     }
   });
 
+  els.clearGrammarBtn.addEventListener('click', () => {
+    state.grammarCustomText = '';
+    els.grammarSentenceInput.value = '';
+    state.grammarCache.delete('custom');
+    renderRightPanel();
+    renderGrammarWorkspace(getActiveProblem(), false);
+    els.grammarSentenceInput.focus();
+  });
+
+  els.mysteryLangBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.mysteryLang = btn.dataset.mysteryLang;
+      renderRightPanel();
+      renderMysteryWorkspace(getActiveProblem(), false);
+    });
+  });
+
+  els.mysteryPresets.querySelectorAll('[data-mystery-preset]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const key = btn.dataset.mysteryPreset;
+      if (!MYSTERY_PRESETS[key]) return;
+      state.mysteryCustomText = MYSTERY_PRESETS[key];
+      els.mysteryCaseInput.value = state.mysteryCustomText;
+      state.mysteryCache.delete('custom');
+      renderMysteryWorkspace(getActiveProblem(), false);
+      runActiveAction();
+    });
+  });
+
+  els.clearMysteryBtn.addEventListener('click', () => {
+    state.mysteryCustomText = '';
+    els.mysteryCaseInput.value = '';
+    state.mysteryCache.delete('custom');
+    renderRightPanel();
+    renderMysteryWorkspace(getActiveProblem(), false);
+    els.mysteryCaseInput.focus();
+  });
+
+  els.mysteryCaseInput.addEventListener('input', (e) => {
+    state.mysteryCustomText = e.target.value;
+    state.mysteryCache.delete('custom');
+    renderMysteryWorkspace(getActiveProblem(), false);
+  });
+
+  els.mysteryCaseInput.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      e.preventDefault();
+      runActiveAction();
+    }
+  });
+
   // Keyboard editing for Custom Sudoku & quick navigation
   document.addEventListener('keydown', (e) => {
-    if (document.activeElement === els.grammarSentenceInput) return;
+    if (document.activeElement === els.grammarSentenceInput || document.activeElement === els.mysteryCaseInput) return;
 
     const prob = getActiveProblem();
     if (!prob || prob.id !== 'sudoku') return;
@@ -1559,6 +2157,7 @@
     if (!activeCase) return;
 
     if (e.key === 'Enter') {
+      if (e.target && e.target.closest('button, input, textarea, select, a')) return;
       runActiveAction();
       return;
     }

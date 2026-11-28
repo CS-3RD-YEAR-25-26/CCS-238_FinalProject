@@ -21,7 +21,8 @@ const ELIXIR_DIR = path.join(PROJECT_ROOT, 'elixir');
 const RUNNERS_DIR = path.join(VIEWER_DIR, 'runners');
 
 const HOST = process.env.HOST || '127.0.0.1';
-const PORT = parseInt(getCliArg('--port') || process.env.PORT || '3000', 10);
+const RAW_PORT = parseInt(getCliArg('--port') || process.env.PORT || '3000', 10);
+const PORT = Number.isInteger(RAW_PORT) && RAW_PORT > 0 && RAW_PORT <= 65535 ? RAW_PORT : 3000;
 const SOLVER_TIMEOUT_MS = 15000;
 const MAX_BODY_BYTES = 256 * 1024;
 
@@ -41,7 +42,7 @@ const ACCENT_CYCLE = ['purple', 'teal', 'coral'];
 const ALGO_LABELS = {
   sudoku: { prolog: 'CLP(FD)', elixir: 'MRV + CP' },
   grammar: { prolog: 'DCG', elixir: 'CPS Parser' },
-  mystery: { prolog: 'Logic KB', elixir: 'Functional' },
+  mystery: { prolog: 'Generate & Test', elixir: 'Lazy Stream' },
 };
 
 function getCliArg(flag) {
@@ -127,7 +128,7 @@ let RUNTIME_META = {
   elixir: { available: Boolean(RUNTIMES.elixirPath), version: null, shortVersion: 'Elixir' },
 };
 
-function spawnCaptured(cmd, args, { env = {}, stdin = null, cwd = PROJECT_ROOT, timeoutMs = SOLVER_TIMEOUT_MS, shell = false } = {}) {
+function spawnCaptured(cmd, args, { env = {}, stdin = null, cwd = PROJECT_ROOT, timeoutMs = SOLVER_TIMEOUT_MS, shell = false, windowsVerbatimArguments = false } = {}) {
   return new Promise((resolve) => {
     const childEnv = { ...process.env, ...env };
     // Ensure both PATH and Path stay in sync on Windows
@@ -147,11 +148,15 @@ function spawnCaptured(cmd, args, { env = {}, stdin = null, cwd = PROJECT_ROOT, 
       env: childEnv,
       shell,
       windowsHide: true,
+      windowsVerbatimArguments,
     });
 
     const timer = setTimeout(() => {
       timedOut = true;
       try {
+        if (process.platform === 'win32' && child.pid) {
+          spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' });
+        }
         child.kill('SIGKILL');
       } catch (_) {}
     }, timeoutMs);
@@ -189,13 +194,18 @@ function spawnCaptured(cmd, args, { env = {}, stdin = null, cwd = PROJECT_ROOT, 
   });
 }
 
+function quoteWinCmdArg(arg) {
+  return `"${String(arg).replace(/"/g, '""')}"`;
+}
+
 function runElixir(args, opts = {}) {
   if (!RUNTIMES.elixirPath) {
     return Promise.resolve({ code: -1, stdout: '', stderr: 'Elixir runtime not found', elapsedMs: 0, timedOut: false });
   }
   if (process.platform === 'win32' && RUNTIMES.elixirPath.toLowerCase().endsWith('.bat')) {
-    // Invoke cmd.exe directly with /c and fixed safe args — never pass dynamic input in args!
-    return spawnCaptured('cmd.exe', ['/d', '/s', '/c', RUNTIMES.elixirPath, ...args], opts);
+    // Wrap entire command in outer quotes for cmd.exe /s so paths with spaces in BOTH elixir.bat and args work reliably
+    const cmdLine = `"${quoteWinCmdArg(RUNTIMES.elixirPath)}${args.length ? ` ${args.map(quoteWinCmdArg).join(' ')}` : ''}"`;
+    return spawnCaptured('cmd.exe', ['/d', '/s', '/c', cmdLine], { ...opts, windowsVerbatimArguments: true });
   }
   return spawnCaptured(RUNTIMES.elixirPath, args, opts);
 }
@@ -298,8 +308,12 @@ function inspectSolverFile(baseDir, problemId, ext) {
   };
 }
 
+function stripBom(text) {
+  return typeof text === 'string' && text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+}
+
 function parseSudokuFileContent(content) {
-  const rawLines = content.split(/\r?\n/);
+  const rawLines = stripBom(content).split(/\r?\n/);
   const comments = [];
   const rows = [];
 
@@ -568,7 +582,7 @@ function scanGrammarCases(inputDir) {
   let populatedFileCount = 0;
   const cases = files.map((fileName) => {
     const fullPath = path.join(inputDir, fileName);
-    const content = fs.readFileSync(fullPath, 'utf8');
+    const content = stripBom(fs.readFileSync(fullPath, 'utf8'));
     const lines = content
       .split(/\r?\n/)
       .map((l) => l.trim())
@@ -605,6 +619,94 @@ function scanGrammarCases(inputDir) {
   return { cases, fileCount: files.length, populatedFileCount };
 }
 
+function parseMysteryPreview(rawContent) {
+  const clean = stripBom(rawContent);
+  const suspects = [];
+  const weapons = [];
+  const rooms = [];
+  const clues = [];
+  let targetItem = null;
+
+  for (const rawLine of clean.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    const colonIdx = line.indexOf(':');
+    if (colonIdx !== -1) {
+      const key = line.slice(0, colonIdx).trim().toLowerCase();
+      const parts = line
+        .slice(colonIdx + 1)
+        .split(',')
+        .map((p) => p.trim().toLowerCase())
+        .filter(Boolean);
+      if (key === 'suspects') suspects.push(...parts);
+      else if (key === 'weapons') weapons.push(...parts);
+      else if (key === 'rooms') rooms.push(...parts);
+      else if (key === 'culprit' && parts.length === 1) targetItem = parts[0];
+    } else {
+      const words = line.toLowerCase().split(/[ \t]+/).filter(Boolean);
+      if (words.length === 3 && (words[0] === 'same' || words[0] === 'not')) {
+        clues.push({ type: words[0], a: words[1], b: words[2] });
+      }
+    }
+  }
+
+  return { suspects, weapons, rooms, clues, targetItem };
+}
+
+function scanMysteryCases(inputDir) {
+  const files = fs.existsSync(inputDir)
+    ? fs.readdirSync(inputDir).filter((f) => f.toLowerCase().endsWith('.txt')).sort((a, b) => a.localeCompare(b))
+    : [];
+
+  let populatedFileCount = 0;
+  const cases = files.map((fileName) => {
+    const fullPath = path.join(inputDir, fileName);
+    const content = stripBom(fs.readFileSync(fullPath, 'utf8'));
+    const size = Buffer.byteLength(content, 'utf8');
+    const isPopulated = content.trim().length > 0;
+    if (isPopulated) populatedFileCount++;
+    const stem = path.basename(fileName, path.extname(fileName));
+    const parsed = parseMysteryPreview(content);
+    const nSuspects = parsed.suspects.length;
+    const nClues = parsed.clues.length;
+
+    return {
+      id: `file:${fileName}`,
+      file: fileName,
+      name: formatDisplayName(stem),
+      group: 'Cases',
+      kind: isPopulated ? 'case' : 'empty',
+      accent: isPopulated ? 'coral' : 'dark',
+      tag: isPopulated
+        ? nSuspects > 0
+          ? `${nSuspects} suspects · ${nClues} clues`
+          : `${nClues} clues`
+        : 'Empty (0 B)',
+      metric: isPopulated ? `${nClues} clues` : 'Empty',
+      content,
+      parsed,
+      size,
+    };
+  });
+
+  cases.push({
+    id: 'custom',
+    file: 'Edit clues & solve live',
+    name: 'Custom Case',
+    group: 'Playground',
+    kind: 'custom',
+    accent: 'dark',
+    tag: 'Live Solver',
+    metric: 'Live',
+    content: '',
+    parsed: null,
+    size: 0,
+    virtual: true,
+  });
+
+  return { cases, fileCount: files.length, populatedFileCount };
+}
+
 function scanGenericCases(inputDir) {
   const files = fs.existsSync(inputDir)
     ? fs.readdirSync(inputDir).filter((f) => f.toLowerCase().endsWith('.txt')).sort((a, b) => a.localeCompare(b))
@@ -613,7 +715,7 @@ function scanGenericCases(inputDir) {
   let populatedFileCount = 0;
   const cases = files.map((fileName) => {
     const fullPath = path.join(inputDir, fileName);
-    const content = fs.readFileSync(fullPath, 'utf8');
+    const content = stripBom(fs.readFileSync(fullPath, 'utf8'));
     const lines = content.split(/\r?\n/).filter((l) => l.trim().length > 0);
     const size = Buffer.byteLength(content, 'utf8');
     const isPopulated = content.trim().length > 0;
@@ -672,6 +774,8 @@ function scanProject() {
       scanned = scanSudokuCases(inputDir);
     } else if (id === 'grammar') {
       scanned = scanGrammarCases(inputDir);
+    } else if (id === 'mystery') {
+      scanned = scanMysteryCases(inputDir);
     } else {
       scanned = scanGenericCases(inputDir);
     }
@@ -707,16 +811,20 @@ function scanProject() {
         ? scanned.cases.filter((c) => c.kind !== 'custom').length
         : id === 'grammar'
           ? scanned.cases.reduce((sum, c) => sum + (c.lines ? c.lines.length : 0), 0)
-          : scanned.populatedFileCount;
+          : id === 'mystery'
+            ? scanned.cases.filter((c) => c.kind !== 'custom').length
+            : scanned.populatedFileCount;
 
     const cardMetaCount =
       id === 'sudoku'
         ? `${realCaseCount} ${realCaseCount === 1 ? 'case' : 'cases'}`
         : id === 'grammar'
           ? `${realCaseCount} ${realCaseCount === 1 ? 'sentence' : 'sentences'}`
-          : scanned.fileCount > 0
-            ? `${scanned.populatedFileCount}/${scanned.fileCount} files`
-            : '0 files';
+          : id === 'mystery'
+            ? `${realCaseCount} ${realCaseCount === 1 ? 'case' : 'cases'}`
+            : scanned.fileCount > 0
+              ? `${scanned.populatedFileCount}/${scanned.fileCount} files`
+              : '0 files';
 
     const algos = ALGO_LABELS[id] || { prolog: 'Prolog', elixir: 'Elixir' };
 
@@ -938,6 +1046,7 @@ async function handleGrammarRun(body) {
             available: true,
             status: parsed.ok ? `${parsed.validCount}/${parsed.total} Valid` : 'Error',
             ...parsed,
+            output: parsed.output || parsed.error || '',
           };
         })
       : Promise.resolve({
@@ -970,6 +1079,7 @@ async function handleGrammarRun(body) {
             available: true,
             status: parsed.ok ? `${parsed.validCount}/${parsed.total} Valid` : 'Error',
             ...parsed,
+            output: parsed.output || parsed.error || '',
           };
         })
       : Promise.resolve({
@@ -1026,7 +1136,114 @@ async function handleGrammarLexicon() {
 }
 
 /* --------------------------------------------------------------------------
-   Live Execution: Generic / Mystery Problem Runner
+   Live Execution: Mystery Solver (Dedicated Runners)
+   -------------------------------------------------------------------------- */
+async function handleMysteryRun(body) {
+  const prologInfo = inspectSolverFile(PROLOG_DIR, 'mystery', '.pl');
+  const elixirInfo = inspectSolverFile(ELIXIR_DIR, 'mystery', '.exs');
+  const prologRunner = path.join(RUNNERS_DIR, 'mystery_runner.pl');
+  const elixirRunner = path.join(RUNNERS_DIR, 'mystery_runner.exs');
+
+  let mode = 'file';
+  let fileName = null;
+  let fullPath = null;
+  let content = null;
+
+  if (typeof body.content === 'string') {
+    mode = 'custom';
+    content = body.content;
+    if (!content.trim()) {
+      throw Object.assign(new Error('Case text cannot be empty'), { statusCode: 400 });
+    }
+  } else if (typeof body.file === 'string') {
+    if (!safeTxtFileName(body.file)) {
+      throw Object.assign(new Error('Invalid mystery input file name'), { statusCode: 400 });
+    }
+    fileName = body.file;
+    fullPath = path.join(INPUTS_DIR, 'mystery', fileName);
+    if (!fs.existsSync(fullPath)) {
+      throw Object.assign(new Error(`File not found: inputs/mystery/${fileName}`), { statusCode: 404 });
+    }
+  } else {
+    throw Object.assign(new Error('Request must include either "file" or "content"'), { statusCode: 400 });
+  }
+
+  const sharedEnv = {
+    VIEWER_MODE: mode,
+    ...(fullPath ? { VIEWER_FILE_PATH: fullPath } : {}),
+  };
+  const stdinPayload = mode === 'custom' ? content : null;
+
+  const prologPromise =
+    prologInfo.implemented && RUNTIME_META.prolog.available
+      ? runSwipl(['-q', '-s', prologRunner, '-g', 'viewer_run', '-t', 'halt'], {
+          env: sharedEnv,
+          stdin: stdinPayload,
+        }).then((r) => {
+          const parsed = parseJsonStdout(r, 'Prolog');
+          return {
+            implemented: true,
+            available: true,
+            ...parsed,
+            output: parsed.line || parsed.output || parsed.error || '',
+          };
+        })
+      : Promise.resolve({
+          implemented: prologInfo.implemented,
+          available: RUNTIME_META.prolog.available,
+          ok: false,
+          status: prologInfo.implemented ? 'No Runtime' : 'Pending',
+          culprit: null,
+          culpritField: '-',
+          details: prologInfo.implemented ? 'SWI-Prolog not found' : 'prolog/mystery/mystery.pl is empty',
+          line: '',
+          assignments: [],
+          parsed: null,
+          timeMs: null,
+          output: prologInfo.implemented ? 'SWI-Prolog not found' : 'prolog/mystery/mystery.pl is empty',
+        });
+
+  const elixirPromise =
+    elixirInfo.implemented && RUNTIME_META.elixir.available
+      ? runElixir([elixirRunner], {
+          env: sharedEnv,
+          stdin: stdinPayload,
+        }).then((r) => {
+          const parsed = parseJsonStdout(r, 'Elixir');
+          return {
+            implemented: true,
+            available: true,
+            ...parsed,
+            output: parsed.line || parsed.output || parsed.error || '',
+          };
+        })
+      : Promise.resolve({
+          implemented: elixirInfo.implemented,
+          available: RUNTIME_META.elixir.available,
+          ok: false,
+          status: elixirInfo.implemented ? 'No Runtime' : 'Pending',
+          culprit: null,
+          culpritField: '-',
+          details: elixirInfo.implemented ? 'Elixir not found' : 'elixir/mystery/mystery.exs is empty',
+          line: '',
+          assignments: [],
+          parsed: null,
+          timeMs: null,
+          output: elixirInfo.implemented ? 'Elixir not found' : 'elixir/mystery/mystery.exs is empty',
+        });
+
+  const [prolog, elixir] = await Promise.all([prologPromise, elixirPromise]);
+
+  return {
+    mode,
+    file: fileName,
+    prolog,
+    elixir,
+  };
+}
+
+/* --------------------------------------------------------------------------
+   Live Execution: Generic Problem Runner
    -------------------------------------------------------------------------- */
 function extractGenericTiming(rawStdout, wallTimeMs) {
   const lines = rawStdout.split(/\r?\n/);
@@ -1298,6 +1515,12 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && pathname === '/api/grammar/run') {
       const body = await readJsonBody(req);
       const result = await handleGrammarRun(body);
+      return sendJson(res, 200, result);
+    }
+
+    if (req.method === 'POST' && pathname === '/api/mystery/run') {
+      const body = await readJsonBody(req);
+      const result = await handleMysteryRun(body);
       return sendJson(res, 200, result);
     }
 

@@ -228,6 +228,7 @@
               <div class="grammar-input-row">
                 <input type="text" id="grammarSentenceInput" class="grammar-input"
                   placeholder="Type a sentence (e.g. the happy cat sleeps in the park)" autocomplete="off" />
+                <button class="text-action" id="clearGrammarBtn" type="button">Clear</button>
               </div>
               <div class="lexicon-bar" id="lexiconBar"></div>
             </div>
@@ -300,7 +301,130 @@
           </div>
         </div>
 
-        <!-- 3. Generic / Mystery Dynamic Workspace -->
+        <!-- 3. Mystery Live Workspace -->
+        <div class="mystery-view is-hidden" id="mysteryView">
+          <div class="mystery-main">
+            <div class="section-bar">
+              <div class="section-heading-group">
+                <h2 class="section-title" id="mysteryCaseTitle">Mystery</h2>
+                <span class="case-pill" id="mysteryCaseTag">—</span>
+              </div>
+
+              <div class="segmented-control is-binary" id="mysteryLangControl" role="tablist"
+                aria-label="Mystery engine">
+                <span class="segment-thumb" id="mysteryLangThumb" aria-hidden="true"></span>
+                <button class="segment-btn is-active" data-mystery-lang="prolog" role="tab" aria-selected="true"
+                  type="button">Prolog</button>
+                <button class="segment-btn" data-mystery-lang="elixir" role="tab" aria-selected="false"
+                  type="button">Elixir</button>
+              </div>
+            </div>
+
+            <!-- Custom Mystery Case Editor -->
+            <div class="mystery-custom-box is-hidden" id="mysteryCustomBox">
+              <div class="mystery-presets-row">
+                <span class="lexicon-label">Presets</span>
+                <div class="mystery-presets" id="mysteryPresets">
+                  <button class="mini-pill" data-mystery-preset="solved" type="button">Solved</button>
+                  <button class="mini-pill" data-mystery-preset="partial" type="button">Partial</button>
+                  <button class="mini-pill" data-mystery-preset="ambiguous" type="button">Ambiguous</button>
+                  <button class="mini-pill" data-mystery-preset="contradiction" type="button">No Solution</button>
+                  <button class="mini-pill" data-mystery-preset="error" type="button">Error</button>
+                </div>
+                <button class="text-action" id="clearMysteryBtn" type="button">Clear</button>
+              </div>
+              <textarea id="mysteryCaseInput" class="mystery-textarea" rows="8" spellcheck="false"
+                placeholder="suspects: ...&#10;weapons: ...&#10;rooms: ...&#10;&#10;same item1 item2&#10;not item1 item3&#10;&#10;culprit: item1"></textarea>
+            </div>
+
+            <!-- Verdict & Deduction Table -->
+            <div class="mystery-card" id="mysteryVerdictCard">
+              <div class="inspector-head">
+                <span class="inspector-label" id="mysteryVerdictTitle">Deduction Verdict</span>
+                <span class="status-badge" id="mysteryVerdictBadge">Ready</span>
+              </div>
+              <div class="mystery-verdict-banner" id="mysteryCulpritBanner">
+                Click Solve to deduce the culprit live with Prolog &amp; Elixir.
+              </div>
+              <div class="mystery-table-wrap is-hidden" id="mysteryTableWrap">
+                <table class="mystery-table" aria-label="Suspect assignments">
+                  <thead>
+                    <tr>
+                      <th>Suspect</th>
+                      <th>Weapon</th>
+                      <th>Room</th>
+                    </tr>
+                  </thead>
+                  <tbody id="mysteryTableBody"></tbody>
+                </table>
+              </div>
+              <div class="parse-raw-term is-hidden" id="mysteryRawLine"></div>
+            </div>
+
+            <!-- Case Entities & Clues -->
+            <div class="mystery-card" id="mysteryCluesCard">
+              <div class="inspector-head">
+                <span class="inspector-label">Case Entities &amp; Clues</span>
+                <span class="case-pill" id="mysteryTargetPill">—</span>
+              </div>
+              <div class="mystery-entities" id="mysteryEntities"></div>
+              <div class="mystery-clues-list" id="mysteryCluesList"></div>
+            </div>
+          </div>
+
+          <div class="stats-column">
+            <div class="section-bar">
+              <h2 class="section-title">Statistics</h2>
+            </div>
+
+            <div class="stat-tiles">
+              <div class="stat-tile">
+                <div class="stat-value" id="myStatProlog">—</div>
+                <div class="stat-label">Prolog</div>
+              </div>
+              <div class="stat-tile">
+                <div class="stat-value" id="myStatElixir">—</div>
+                <div class="stat-label">Elixir</div>
+              </div>
+              <div class="stat-tile">
+                <div class="stat-value" id="myStatParity">—</div>
+                <div class="stat-label" id="myStatParityLabel">Status</div>
+              </div>
+            </div>
+
+            <div class="compare-cards">
+              <article class="compare-card accent-purple">
+                <div class="compare-head">
+                  <div class="compare-name">
+                    <span>Prolog</span>
+                    <span class="compare-algo" id="myPrologAlgo">Generate &amp; Test</span>
+                  </div>
+                  <span class="status-badge" id="myPrologStatus">Ready</span>
+                </div>
+                <div class="compare-output" id="myPrologOutput">—</div>
+                <div class="speed-track">
+                  <div class="speed-fill speed-purple" id="myPrologBar" style="width: 0%"></div>
+                </div>
+              </article>
+
+              <article class="compare-card accent-teal">
+                <div class="compare-head">
+                  <div class="compare-name">
+                    <span>Elixir</span>
+                    <span class="compare-algo" id="myElixirAlgo">Lazy Stream</span>
+                  </div>
+                  <span class="status-badge" id="myElixirStatus">Ready</span>
+                </div>
+                <div class="compare-output" id="myElixirOutput">—</div>
+                <div class="speed-track">
+                  <div class="speed-fill speed-teal" id="myElixirBar" style="width: 0%"></div>
+                </div>
+              </article>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. Generic Dynamic Workspace (for any newly added problem folder) -->
         <div class="generic-view is-hidden" id="genericView">
           <div class="generic-main">
             <div class="section-bar">
