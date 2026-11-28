@@ -1,33 +1,9 @@
 % Mystery Solver (Prolog version)
 %
-% Each case file lists the suspects, weapons and rooms, followed by
-% clues. Every suspect has exactly one weapon and is in exactly one
-% room. The solver searches for assignments that fit all the clues and
-% names the culprit.
-%
-% Case file format:
-%   suspects: butler, maid, chef
-%   weapons: rope, knife, candlestick
-%   rooms: library, kitchen, study
-%   same knife kitchen      the knife and the kitchen go to one suspect
-%   not butler library      the butler is not in the library
-%   culprit: knife          the culprit is whoever has the knife
-%
-% Results:
-%   SOLVED       exactly one assignment fits the clues
-%   PARTIAL      the culprit is certain, but other details are not
-%   AMBIGUOUS    more than one suspect could be the culprit
-%   NO SOLUTION  the clues contradict each other
-%   ERROR        the case file has a problem
-%
-% Run from the project folder:
-%   swipl prolog/mystery/mystery.pl
-%   swipl prolog/mystery/mystery.pl inputs/mystery/case1.txt
-%
-% The first form solves every .txt file in inputs/mystery and writes
-% the results to output/prolog/mystery.txt. The second form solves only
-% the given file and prints the result without changing the output
-% file.
+% Every suspect has exactly one weapon and is in exactly one room. The
+% solver finds the assignments that fit the clues and names the
+% culprit. See prolog/README.md for how to run it, the case file
+% format, and the meaning of each result.
 
 % initialization(main, main) runs main/0 once the file is loaded and
 % then halts.
