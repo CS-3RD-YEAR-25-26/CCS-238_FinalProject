@@ -1,0 +1,2 @@
+SOLVED | case1 | culprit: backend_dev | frontend_dev: npm_update, boarding_house; backend_dev: database_reset, cict_lab; tester: merge_conflict, library
+NO SOLUTION | case2 | - | the clues contradict each other
