@@ -1,34 +1,9 @@
 # Mystery Solver (Elixir version)
 #
-# Each case file lists the suspects, weapons and rooms, followed by
-# clues. Every suspect has exactly one weapon and is in exactly one
-# room. The solver searches for assignments that fit all the clues and
-# names the culprit. It reads the same case files and gives the same
-# results as the Prolog version.
-#
-# Case file format:
-#   suspects: butler, maid, chef
-#   weapons: rope, knife, candlestick
-#   rooms: library, kitchen, study
-#   same knife kitchen      the knife and the kitchen go to one suspect
-#   not butler library      the butler is not in the library
-#   culprit: knife          the culprit is whoever has the knife
-#
-# Results:
-#   SOLVED       exactly one assignment fits the clues
-#   PARTIAL      the culprit is certain, but other details are not
-#   AMBIGUOUS    more than one suspect could be the culprit
-#   NO SOLUTION  the clues contradict each other
-#   ERROR        the case file has a problem
-#
-# Run from the project folder:
-#   elixir elixir/mystery/mystery.exs
-#   elixir elixir/mystery/mystery.exs inputs/mystery/case1.txt
-#
-# The first form solves every .txt file in inputs/mystery and writes
-# the results to output/elixir/mystery.txt. The second form solves only
-# the given file and prints the result without changing the output
-# file.
+# Every suspect has exactly one weapon and is in exactly one room. The
+# solver finds the assignments that fit the clues and names the
+# culprit. See elixir/README.md for how to run it, and prolog/README.md
+# for the case file format and the meaning of each result.
 
 defmodule Mystery do
   @headings ["suspects", "weapons", "rooms", "culprit"]

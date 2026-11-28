@@ -1,15 +1,7 @@
 # Grammar Checker (Elixir version)
 #
-# Reads sentences from inputs/grammar/sentences.txt, checks each one
-# against the same small English grammar as the Prolog version, and
-# writes the results to output/elixir/grammar.txt.
-#
-# Run from the project folder:
-#   elixir elixir/grammar/grammar.exs
-#   elixir elixir/grammar/grammar.exs "the happy cat sleeps"
-#
-# The second form checks only the given sentence and prints the result
-# without changing the output file.
+# Checks sentences against a small English grammar. See elixir/README.md
+# for how to run it and the input and output formats.
 
 defmodule Grammar do
   # ---------------------------------------------------------------------
