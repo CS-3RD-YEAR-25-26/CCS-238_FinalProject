@@ -43,11 +43,13 @@
     sudokuSolved: new Set(), // caseIds currently displaying solved state
 
     // Grammar view state
+    grammarLang: 'prolog', // 'prolog' | 'elixir'
     grammarFilter: 'all', // 'all' | 'valid' | 'invalid'
     grammarSelectedIndex: 0,
     grammarCustomText: 'the happy cat sleeps in the park',
     grammarCache: new Map(), // caseId -> live response from /api/grammar/run
     lexicon: null,
+    lexiconLoading: false,
 
     // Generic / Mystery state
     genericCache: new Map(), // `${problemId}:${caseId}` -> live response from /api/problem/run
@@ -74,7 +76,7 @@
     sudokuView: document.getElementById('sudokuView'),
     caseTitle: document.getElementById('caseTitle'),
     caseTag: document.getElementById('caseTag'),
-    segmentBtns: document.querySelectorAll('.segment-btn'),
+    segmentBtns: document.querySelectorAll('.segment-btn[data-mode]'),
     segmentThumb: document.getElementById('segmentThumb'),
     singleBoardFrame: document.getElementById('singleBoardFrame'),
     splitBoardFrame: document.getElementById('splitBoardFrame'),
@@ -101,6 +103,8 @@
     grammarView: document.getElementById('grammarView'),
     grammarCaseTitle: document.getElementById('grammarCaseTitle'),
     grammarCaseTag: document.getElementById('grammarCaseTag'),
+    grammarLangBtns: document.querySelectorAll('[data-grammar-lang]'),
+    grammarLangThumb: document.getElementById('grammarLangThumb'),
     grammarFilters: document.getElementById('grammarFilters'),
     grammarCustomBox: document.getElementById('grammarCustomBox'),
     grammarSentenceInput: document.getElementById('grammarSentenceInput'),
@@ -139,7 +143,9 @@
     genPrologStdout: document.getElementById('genPrologStdout'),
     genElixirStdout: document.getElementById('genElixirStdout'),
     mStatProlog: document.getElementById('mStatProlog'),
+    mStatPrologLabel: document.getElementById('mStatPrologLabel'),
     mStatElixir: document.getElementById('mStatElixir'),
+    mStatElixirLabel: document.getElementById('mStatElixirLabel'),
     mStatStatus: document.getElementById('mStatStatus'),
     mStatStatusLabel: document.getElementById('mStatStatusLabel'),
     mPrologAlgo: document.getElementById('mPrologAlgo'),
@@ -157,6 +163,7 @@
     caseGroups: document.getElementById('caseGroups'),
     panelEmpty: document.getElementById('panelEmpty'),
     panelFolder: document.getElementById('panelFolder'),
+    panelSync: document.getElementById('panelSync'),
   };
 
   /* ------------------------------------------------------------------------
@@ -197,9 +204,13 @@
     if (label) els.runBtnLabel.textContent = label;
   }
 
-  function setOnlineStatus(online) {
+  function setOnlineStatus(online, label) {
     state.online = online;
     els.offlineBanner.classList.toggle('is-hidden', online);
+    if (els.panelSync) {
+      els.panelSync.textContent = label || (online ? 'Live' : 'Offline');
+      els.panelSync.classList.toggle('is-offline', !online);
+    }
   }
 
   function setCompareCard(statusEl, outputEl, barEl, lang, statusText, badgeType, outputText, barPct, barColor) {
@@ -298,6 +309,7 @@
         state.sudokuSolved.clear();
         state.grammarCache.clear();
         state.genericCache.clear();
+        state.lexicon = null;
       }
 
       if (!data.problems.some((p) => p.id === state.problemId) && data.problems.length) {
@@ -341,12 +353,12 @@
 
             loadProject({ clearCaches: true, autoRun: wasSudokuSolved || wasGrammarRun });
           }
-        } catch (_) {}
+        } catch (_) { }
       };
       es.onerror = () => {
         // EventSource auto-reconnects; keep quiet unless initial load failed
       };
-    } catch (_) {}
+    } catch (_) { }
   }
 
   /* ------------------------------------------------------------------------
@@ -406,6 +418,20 @@
     renderRightPanel();
   }
 
+  function getActiveGrammarEngineResult(liveResult) {
+    if (!liveResult) return { lang: state.grammarLang, res: null };
+    const preferred = state.grammarLang === 'elixir' ? 'elixir' : 'prolog';
+    const fallback = preferred === 'prolog' ? 'elixir' : 'prolog';
+
+    if (liveResult[preferred]?.ok && liveResult[preferred].results?.length) {
+      return { lang: preferred, res: liveResult[preferred] };
+    }
+    if (liveResult[fallback]?.ok && liveResult[fallback].results?.length) {
+      return { lang: fallback, res: liveResult[fallback] };
+    }
+    return { lang: preferred, res: null };
+  }
+
   function getDynamicCaseMetric(prob, item) {
     if (prob.id === 'sudoku') {
       const cached = state.sudokuCache.get(item.id);
@@ -420,8 +446,9 @@
       }
     } else if (prob.id === 'grammar') {
       const cached = state.grammarCache.get(item.id);
-      if (cached && cached.prolog?.ok) {
-        return `${cached.prolog.validCount}/${cached.prolog.total} OK`;
+      const active = getActiveGrammarEngineResult(cached);
+      if (active.res && active.res.ok) {
+        return `${active.res.validCount}/${active.res.total} OK`;
       }
     }
     return item.metric;
@@ -666,7 +693,9 @@
     } else if (solved && liveResult) {
       const ref = liveResult.prolog?.ok ? liveResult.prolog : liveResult.elixir;
       if (ref && ref.ok) {
-        els.caseTag.textContent = ref.unique ? `${activeCase.clues} clues · Unique` : `${ref.solutionCount}+ solutions`;
+        els.caseTag.textContent = ref.unique
+          ? `${activeCase.clues} clues · Unique`
+          : `${ref.solutionCount}${ref.hasMore ? '+' : ''} solutions`;
       } else {
         els.caseTag.textContent = activeCase.tag;
       }
@@ -895,7 +924,7 @@
     }
   }
 
-  function renderTreeDom(node) {
+  function renderTreeDom(node, lang = 'prolog') {
     if (!node) return document.createTextNode('');
     // Lexical leaf like det(the) or n(dog)
     if (node.children && node.children.length === 1 && node.children[0].leaf) {
@@ -906,7 +935,7 @@
     }
 
     const el = document.createElement('div');
-    el.className = 'tree-node is-phrase';
+    el.className = `tree-node is-phrase${lang === 'elixir' ? ' is-elixir' : ''}`;
     const tag = document.createElement('span');
     tag.className = 'tree-tag';
     tag.textContent = node.label;
@@ -915,10 +944,29 @@
     if (node.children && node.children.length) {
       const kids = document.createElement('div');
       kids.className = 'tree-children';
-      node.children.forEach((child) => kids.appendChild(renderTreeDom(child)));
+      node.children.forEach((child) => kids.appendChild(renderTreeDom(child, lang)));
       el.appendChild(kids);
     }
     return el;
+  }
+
+  async function ensureGrammarLexicon() {
+    if (state.lexicon || state.lexiconLoading || !state.online) return;
+    state.lexiconLoading = true;
+    try {
+      const data = await apiGet('/api/grammar/lexicon');
+      if (data.ok && data.lexicon) {
+        state.lexicon = data.lexicon;
+        const prob = getActiveProblem();
+        if (prob && prob.id === 'grammar') {
+          renderLexiconChips();
+        }
+      }
+    } catch (_) {
+      // Lexicon will still populate on the next live grammar run
+    } finally {
+      state.lexiconLoading = false;
+    }
   }
 
   function renderLexiconChips() {
@@ -983,17 +1031,31 @@
         els.grammarSentenceInput.value = state.grammarCustomText;
       }
       renderLexiconChips();
+      if (!state.lexicon) ensureGrammarLexicon();
     }
+
+    // Grammar engine toggle (Prolog / Elixir)
+    const activeEngine = getActiveGrammarEngineResult(liveResult);
+    const displayedLang = activeEngine.lang;
+    const gLangIndex = state.grammarLang === 'elixir' ? 1 : 0;
+    if (els.grammarLangThumb) {
+      els.grammarLangThumb.style.transform = `translateX(${gLangIndex * 100}%)`;
+    }
+    els.grammarLangBtns.forEach((btn) => {
+      const active = btn.dataset.grammarLang === state.grammarLang;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-selected', String(active));
+    });
 
     // Update filter pills
     els.grammarFilters.querySelectorAll('.mini-pill').forEach((btn) => {
       btn.classList.toggle('is-active', btn.dataset.filter === state.grammarFilter);
     });
 
-    // Build rows from either live results OR raw input lines before first run
+    // Build rows from active engine (Prolog or Elixir, with automatic fallback) OR raw input lines before first run
     let items = [];
-    if (liveResult && liveResult.prolog && liveResult.prolog.results && liveResult.prolog.results.length) {
-      items = liveResult.prolog.results;
+    if (activeEngine.res && activeEngine.res.results && activeEngine.res.results.length) {
+      items = activeEngine.res.results;
     } else if (!isCustom && activeCase.lines) {
       items = activeCase.lines.map((line, i) => ({
         index: i + 1,
@@ -1008,10 +1070,10 @@
     const filtered = isCustom
       ? items
       : items.filter((it) => {
-          if (state.grammarFilter === 'valid') return it.valid === true;
-          if (state.grammarFilter === 'invalid') return it.valid === false;
-          return true;
-        });
+        if (state.grammarFilter === 'valid') return it.valid === true;
+        if (state.grammarFilter === 'invalid') return it.valid === false;
+        return true;
+      });
 
     els.grammarListCard.classList.toggle('is-hidden', isCustom && filtered.length === 0);
     els.grammarList.innerHTML = '';
@@ -1020,6 +1082,7 @@
       els.grammarList.innerHTML = `<div class="panel-empty" style="padding: 20px;">No matching sentences</div>`;
     } else {
       if (state.grammarSelectedIndex >= filtered.length) state.grammarSelectedIndex = 0;
+      const okMiniLabel = displayedLang === 'elixir' ? 'CPS OK' : 'DCG OK';
       filtered.forEach((item, idx) => {
         const row = document.createElement('button');
         row.type = 'button';
@@ -1027,7 +1090,7 @@
 
         const pillClass = item.valid === true ? 'is-valid' : item.valid === false ? 'is-invalid' : 'is-pending';
         const pillText = item.valid === true ? 'VALID' : item.valid === false ? 'INVALID' : `#${item.index}`;
-        const mini = item.valid === true ? 'DCG OK' : item.valid === false ? item.reason : 'Not run';
+        const mini = item.valid === true ? okMiniLabel : item.valid === false ? item.reason : 'Not run';
 
         row.innerHTML = `
           <span class="grammar-pill ${pillClass}">${pillText}</span>
@@ -1044,27 +1107,28 @@
 
     // Parse Tree Inspector for selected sentence
     const selected = filtered[state.grammarSelectedIndex] || null;
+    const engineLabel = displayedLang === 'elixir' ? 'Elixir' : 'Prolog';
     if (!selected || selected.valid === null) {
       els.inspectorLabel.textContent = 'Parse Tree Inspector';
       els.inspectorBadge.className = 'status-badge';
       els.inspectorBadge.textContent = 'Ready';
-      els.parseTreeStage.innerHTML = `<div class="code-preview is-muted">${isCustom ? 'Enter a sentence above and click Check (or press Enter) to parse live with prolog/grammar/grammar.pl.' : 'Click Check to parse every sentence live with prolog/grammar/grammar.pl.'}</div>`;
+      els.parseTreeStage.innerHTML = `<div class="code-preview is-muted">${isCustom ? 'Enter a sentence above and click Check (or press Enter) to parse live with Prolog (grammar.pl) & Elixir (grammar.exs).' : 'Click Check to parse every sentence live with Prolog (grammar.pl) & Elixir (grammar.exs).'}</div>`;
       els.parseRawTerm.classList.add('is-hidden');
     } else if (selected.valid) {
-      els.inspectorLabel.textContent = `Parse Tree · "${selected.sentence}"`;
-      els.inspectorBadge.className = 'status-badge is-ok-purple';
+      els.inspectorLabel.textContent = `Parse Tree (${engineLabel}) · "${selected.sentence}"`;
+      els.inspectorBadge.className = `status-badge ${displayedLang === 'elixir' ? 'is-ok-teal' : 'is-ok-purple'}`;
       els.inspectorBadge.textContent = 'VALID';
       els.parseTreeStage.innerHTML = '';
       const ast = parsePrologTerm(selected.tree);
       if (ast) {
-        els.parseTreeStage.appendChild(renderTreeDom(ast));
+        els.parseTreeStage.appendChild(renderTreeDom(ast, displayedLang));
       } else {
         els.parseTreeStage.textContent = selected.tree;
       }
       els.parseRawTerm.classList.remove('is-hidden');
       els.parseRawTerm.textContent = selected.tree;
     } else {
-      els.inspectorLabel.textContent = `Rejected · "${selected.sentence}"`;
+      els.inspectorLabel.textContent = `Rejected (${engineLabel}) · "${selected.sentence}"`;
       els.inspectorBadge.className = 'status-badge is-error';
       els.inspectorBadge.textContent = 'INVALID';
       els.parseTreeStage.innerHTML = `<div class="parse-reason-box">Reason: ${selected.reason}</div>`;
@@ -1080,18 +1144,23 @@
     const eMs = e?.ok && e.timeMs != null ? Math.max(e.timeMs, 0.005) : null;
     const maxGrammarMs = pMs && eMs ? Math.max(pMs, eMs) : null;
 
+    if (activeEngine.res && activeEngine.res.ok) {
+      const ref = activeEngine.res;
+      els.gStatValid.textContent = `${ref.validCount}/${ref.total}`;
+      const bothOk = Boolean(p?.ok && e?.ok && e.results?.length === p.results?.length);
+      const parity = bothOk && p.results.every((r, i) => r.line === e.results[i]?.line);
+      els.gStatValidLabel.textContent = parity ? 'Valid · Parity' : bothOk ? 'Valid · Diff' : 'Valid';
+    } else {
+      els.gStatValid.textContent = activeCase.lines?.length ? String(activeCase.lines.length) : '—';
+      els.gStatValidLabel.textContent = isCustom ? 'Live' : 'Lines';
+    }
+
     if (p && p.ok) {
       if (animate) {
         animateMetric(els.gStatProlog, p.timeMs, 'ms', p.timeMs >= 10 ? 1 : 2);
       } else {
         els.gStatProlog.innerHTML = `${formatMs(p.timeMs)}<span class="stat-unit">ms</span>`;
       }
-      els.gStatValid.textContent = `${p.validCount}/${p.total}`;
-      els.gStatValidLabel.textContent =
-        e && e.ok && e.results?.length === p.results?.length &&
-        p.results.every((r, i) => r.line === e.results[i]?.line)
-          ? 'Valid · Parity'
-          : 'Valid';
 
       const pPct = maxGrammarMs ? Math.max(10, (pMs / maxGrammarMs) * 100) : 100;
       setCompareCard(
@@ -1107,16 +1176,14 @@
       );
     } else {
       els.gStatProlog.textContent = '—';
-      els.gStatValid.textContent = activeCase.lines?.length ? String(activeCase.lines.length) : '—';
-      els.gStatValidLabel.textContent = isCustom ? 'Live' : 'Lines';
       setCompareCard(
         els.gPrologStatus,
         els.gPrologOutput,
         els.gPrologBar,
         'prolog',
-        prob.prolog.implemented ? 'Ready' : 'Pending',
-        '',
-        prob.prolog.implemented ? `${prob.prolog.relPath} (${formatBytes(prob.prolog.size)})` : 'prolog/grammar/grammar.pl is empty',
+        prob.prolog.implemented ? (p ? p.status : 'Ready') : 'Pending',
+        p && p.implemented && !p.ok ? 'error' : '',
+        p && p.output ? p.output : prob.prolog.implemented ? `${prob.prolog.relPath} (${formatBytes(prob.prolog.size)})` : 'prolog/grammar/grammar.pl is empty',
         0,
         'purple'
       );
@@ -1238,10 +1305,29 @@
     const p = liveResult?.prolog;
     const e = liveResult?.elixir;
 
+    const pMs = p?.ok && p.timeMs != null ? Math.max(p.timeMs, 0.01) : null;
+    const eMs = e?.ok && e.timeMs != null ? Math.max(e.timeMs, 0.01) : null;
+    const maxGenMs = pMs && eMs ? Math.max(pMs, eMs) : null;
+
     els.mStatProlog.innerHTML = p?.timeMs != null ? `${formatMs(p.timeMs)}<span class="stat-unit">ms</span>` : '—';
     els.mStatElixir.innerHTML = e?.timeMs != null ? `${formatMs(e.timeMs)}<span class="stat-unit">ms</span>` : '—';
+
+    if (els.mStatPrologLabel) {
+      const pIsWall = p?.timingKind === 'process';
+      els.mStatPrologLabel.textContent = pIsWall ? 'Prolog (wall)' : 'Prolog';
+      els.mStatPrologLabel.title = pIsWall ? 'End-to-end process wall time (includes interpreter startup)' : 'Reported solver time';
+    }
+    if (els.mStatElixirLabel) {
+      const eIsWall = e?.timingKind === 'process';
+      els.mStatElixirLabel.textContent = eIsWall ? 'Elixir (wall)' : 'Elixir';
+      els.mStatElixirLabel.title = eIsWall ? 'End-to-end process wall time (includes BEAM VM startup)' : 'Reported solver time';
+    }
+
     els.mStatStatus.textContent = prob.status === 'ready' ? 'Ready' : `${prob.progress}%`;
     els.mStatStatusLabel.textContent = prob.statusLabel;
+
+    const pBarPct = p && p.ok ? (maxGenMs ? Math.max(10, (pMs / maxGenMs) * 100) : 100) : 0;
+    const eBarPct = e && e.ok ? (maxGenMs ? Math.max(10, (eMs / maxGenMs) * 100) : 100) : 0;
 
     setCompareCard(
       els.mPrologStatus,
@@ -1251,7 +1337,7 @@
       p ? p.status : prob.prolog.implemented ? 'Ready' : 'Pending',
       p ? (p.ok ? 'ok' : p.implemented ? 'error' : '') : '',
       p ? p.stdout || p.stderr || 'No output' : prob.prolog.implemented ? prob.prolog.relPath : `prolog/${prob.id}/${prob.id}.pl is empty`,
-      p && p.ok ? 100 : 0,
+      pBarPct,
       'purple'
     );
 
@@ -1263,7 +1349,7 @@
       e ? e.status : prob.elixir.implemented ? 'Ready' : 'Pending',
       e ? (e.ok ? 'ok' : e.implemented ? 'error' : '') : '',
       e ? e.stdout || e.stderr || 'No output' : prob.elixir.implemented ? prob.elixir.relPath : `elixir/${prob.id}/${prob.id}.exs is empty`,
-      e && e.ok ? 100 : 0,
+      eBarPct,
       'teal'
     );
   }
@@ -1360,8 +1446,9 @@
       try {
         const payload = isCustom ? { sentence } : { file: activeCase.file };
         const result = await apiPost('/api/grammar/run', payload);
-        if (result.prolog?.lexicon) {
-          state.lexicon = result.prolog.lexicon;
+        const liveLexicon = result.prolog?.lexicon || result.elixir?.lexicon;
+        if (liveLexicon) {
+          state.lexicon = liveLexicon;
         }
         state.grammarCache.set(activeCase.id, result);
         state.grammarSelectedIndex = 0;
@@ -1433,6 +1520,14 @@
     state.selectedCell = [0, 0];
     renderRightPanel();
     renderSudokuWorkspace(getActiveProblem(), false);
+  });
+
+  els.grammarLangBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.grammarLang = btn.dataset.grammarLang;
+      renderRightPanel();
+      renderGrammarWorkspace(getActiveProblem(), false);
+    });
   });
 
   els.grammarFilters.querySelectorAll('.mini-pill').forEach((btn) => {

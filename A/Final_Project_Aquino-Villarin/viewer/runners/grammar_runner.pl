@@ -15,11 +15,20 @@ viewer_run :-
     ),
     (   Mode == 'sentence'
     ->  run_sentence_mode(Dict)
+    ;   Mode == 'lexicon'
+    ->  run_lexicon_mode(Dict)
     ;   run_file_mode(Dict)
     ),
     json_write_dict(current_output, Dict, [width(0)]),
     nl,
     halt(0).
+
+run_lexicon_mode(Dict) :-
+    extract_lexicon(Lexicon),
+    Dict = _{
+        ok: true,
+        lexicon: Lexicon
+    }.
 
 run_sentence_mode(Dict) :-
     read_string(current_input, _, RawLine),

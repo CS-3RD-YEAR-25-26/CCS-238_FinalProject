@@ -756,6 +756,7 @@ function parseJsonStdout(res, lang) {
       timeMs: res.elapsedMs,
       verified: false,
       unique: false,
+      hasMore: false,
       solutionCount: 0,
       solutions: [],
       status: 'Timeout',
@@ -780,6 +781,7 @@ function parseJsonStdout(res, lang) {
     timeMs: null,
     verified: false,
     unique: false,
+    hasMore: false,
     solutionCount: 0,
     solutions: [],
     status: 'Error',
@@ -971,11 +973,11 @@ async function handleGrammarRun(body) {
           };
         })
       : Promise.resolve({
-          implemented: false,
+          implemented: elixirInfo.implemented,
           available: RUNTIME_META.elixir.available,
           ok: false,
-          status: 'Pending',
-          output: 'elixir/grammar/grammar.exs is not implemented yet',
+          status: elixirInfo.implemented ? 'No Runtime' : 'Pending',
+          output: elixirInfo.implemented ? 'Elixir not found' : 'elixir/grammar/grammar.exs is empty',
           results: [],
           total: 0,
           validCount: 0,
@@ -994,9 +996,70 @@ async function handleGrammarRun(body) {
   };
 }
 
+async function handleGrammarLexicon() {
+  const prologInfo = inspectSolverFile(PROLOG_DIR, 'grammar', '.pl');
+  const elixirInfo = inspectSolverFile(ELIXIR_DIR, 'grammar', '.exs');
+  const prologRunner = path.join(RUNNERS_DIR, 'grammar_runner.pl');
+  const elixirRunner = path.join(RUNNERS_DIR, 'grammar_runner.exs');
+
+  if (prologInfo.implemented && RUNTIME_META.prolog.available) {
+    const res = await runSwipl(['-q', '-s', prologRunner, '-g', 'viewer_run', '-t', 'halt'], {
+      env: { VIEWER_MODE: 'lexicon' },
+    });
+    const parsed = parseJsonStdout(res, 'Prolog');
+    if (parsed.ok && parsed.lexicon) {
+      return { ok: true, source: 'prolog', lexicon: parsed.lexicon };
+    }
+  }
+
+  if (elixirInfo.implemented && RUNTIME_META.elixir.available) {
+    const res = await runElixir([elixirRunner], {
+      env: { VIEWER_MODE: 'lexicon' },
+    });
+    const parsed = parseJsonStdout(res, 'Elixir');
+    if (parsed.ok && parsed.lexicon) {
+      return { ok: true, source: 'elixir', lexicon: parsed.lexicon };
+    }
+  }
+
+  return { ok: false, source: null, lexicon: null };
+}
+
 /* --------------------------------------------------------------------------
    Live Execution: Generic / Mystery Problem Runner
    -------------------------------------------------------------------------- */
+function extractGenericTiming(rawStdout, wallTimeMs) {
+  const lines = rawStdout.split(/\r?\n/);
+  let internalMs = null;
+  const kept = [];
+
+  for (const line of lines) {
+    const marker = line.match(/^\s*VIEWER_TIME_MS\s*[:=]\s*([\d.]+)\s*$/i);
+    if (marker) {
+      const n = parseFloat(marker[1]);
+      if (Number.isFinite(n)) internalMs = n;
+      continue;
+    }
+    kept.push(line);
+  }
+
+  const cleanStdout = kept.join('\n').trim();
+  if (internalMs === null) {
+    const elapsedMatch = cleanStdout.match(/\b(?:elapsed|solve\s*time|time)\s*[:=]\s*([\d.]+)\s*ms\b/i);
+    if (elapsedMatch) {
+      const n = parseFloat(elapsedMatch[1]);
+      if (Number.isFinite(n)) internalMs = n;
+    }
+  }
+
+  return {
+    timeMs: internalMs !== null ? internalMs : wallTimeMs,
+    wallTimeMs,
+    timingKind: internalMs !== null ? 'internal' : 'process',
+    cleanStdout,
+  };
+}
+
 async function handleGenericProblemRun(body) {
   const problem = body.problem;
   if (!safeSubdirName(problem)) {
@@ -1029,13 +1092,16 @@ async function handleGenericProblemRun(body) {
           const args = ['-q', scriptPath];
           if (fullPath) args.push(fullPath);
           const res = await runSwipl(args, {});
+          const timing = extractGenericTiming(res.stdout, res.elapsedMs);
           return {
             implemented: true,
             available: true,
             ok: res.code === 0 && !res.timedOut,
             status: res.timedOut ? 'Timeout' : res.code === 0 ? 'OK' : 'Error',
-            timeMs: res.elapsedMs,
-            stdout: res.stdout.trim(),
+            timeMs: timing.timeMs,
+            wallTimeMs: timing.wallTimeMs,
+            timingKind: timing.timingKind,
+            stdout: timing.cleanStdout,
             stderr: res.stderr.trim(),
           };
         })()
@@ -1045,6 +1111,8 @@ async function handleGenericProblemRun(body) {
           ok: false,
           status: prologInfo.implemented ? 'No Runtime' : 'Pending',
           timeMs: null,
+          wallTimeMs: null,
+          timingKind: null,
           stdout: '',
           stderr: prologInfo.implemented
             ? 'SWI-Prolog runtime not found'
@@ -1058,13 +1126,16 @@ async function handleGenericProblemRun(body) {
           const args = [scriptPath];
           if (fullPath) args.push(fullPath);
           const res = await runElixir(args, {});
+          const timing = extractGenericTiming(res.stdout, res.elapsedMs);
           return {
             implemented: true,
             available: true,
             ok: res.code === 0 && !res.timedOut,
             status: res.timedOut ? 'Timeout' : res.code === 0 ? 'OK' : 'Error',
-            timeMs: res.elapsedMs,
-            stdout: res.stdout.trim(),
+            timeMs: timing.timeMs,
+            wallTimeMs: timing.wallTimeMs,
+            timingKind: timing.timingKind,
+            stdout: timing.cleanStdout,
             stderr: res.stderr.trim(),
           };
         })()
@@ -1074,6 +1145,8 @@ async function handleGenericProblemRun(body) {
           ok: false,
           status: elixirInfo.implemented ? 'No Runtime' : 'Pending',
           timeMs: null,
+          wallTimeMs: null,
+          timingKind: null,
           stdout: '',
           stderr: elixirInfo.implemented
             ? 'Elixir runtime not found'
@@ -1214,6 +1287,11 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && pathname === '/api/sudoku/solve') {
       const body = await readJsonBody(req);
       const result = await handleSudokuSolve(body);
+      return sendJson(res, 200, result);
+    }
+
+    if (req.method === 'GET' && pathname === '/api/grammar/lexicon') {
+      const result = await handleGrammarLexicon();
       return sendJson(res, 200, result);
     }
 

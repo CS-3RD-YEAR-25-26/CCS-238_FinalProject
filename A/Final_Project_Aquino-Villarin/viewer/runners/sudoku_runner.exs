@@ -45,6 +45,7 @@ defmodule ViewerSudokuRunner do
           timeMs: nil,
           verified: false,
           unique: false,
+          hasMore: false,
           solutionCount: 0,
           solutions: [],
           status: "Error",
@@ -58,7 +59,7 @@ defmodule ViewerSudokuRunner do
 
   defp solve_and_build(board) do
     t0 = System.monotonic_time(:microsecond)
-    result = Solver.find_solutions(board, 3)
+    result = Solver.find_solutions(board, 4)
     elapsed_ms = (System.monotonic_time(:microsecond) - t0) / 1000.0
 
     case result do
@@ -67,19 +68,25 @@ defmodule ViewerSudokuRunner do
     end
   end
 
-  defp build_ok([first | more] = solutions, elapsed_ms) do
+  defp build_ok([first | _] = all_solutions, elapsed_ms) do
     verified = Board.verify_solution(first)
     ver_label = if verified, do: "PASS", else: "FAIL"
+    found_count = length(all_solutions)
+    has_more = found_count > 3
+    solutions = Enum.take(all_solutions, 3)
     count = length(solutions)
-    unique = more == []
+    unique = found_count == 1
 
     {status, output, raw_term} =
       cond do
         unique ->
           {ver_label, "{:ok, solution} · Unique", "{:ok, solution}"}
 
-        count >= 3 ->
-          {"3+ Sols", "{:ok, [s1, s2, s3]} · MRV", "{:ok, [s1, s2, s3]}"}
+        has_more ->
+          {"3+ Sols", "{:ok, [s1, s2, s3, ...]} · MRV", "{:ok, [s1, s2, s3, ...]}"}
+
+        count == 3 ->
+          {"3 Sols", "{:ok, [s1, s2, s3]} · MRV", "{:ok, [s1, s2, s3]}"}
 
         true ->
           {"#{count} Sols", "{:ok, [s1, s2]} · MRV", "{:ok, [s1, s2]}"}
@@ -90,6 +97,7 @@ defmodule ViewerSudokuRunner do
       timeMs: elapsed_ms,
       verified: verified,
       unique: unique,
+      hasMore: has_more,
       solutionCount: count,
       solutions: solutions,
       status: status,
@@ -109,6 +117,7 @@ defmodule ViewerSudokuRunner do
       timeMs: elapsed_ms,
       verified: false,
       unique: false,
+      hasMore: false,
       solutionCount: 0,
       solutions: [],
       status: status,

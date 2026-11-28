@@ -8,7 +8,33 @@
 grammar_path = Path.expand("../../elixir/grammar/grammar.exs", __DIR__)
 source = File.read!(grammar_path)
 lib_source = Regex.replace(~r/^\s*Grammar\.main\(System\.argv\(\)\)\s*$/m, source, "")
-Code.eval_string(lib_source, [], file: grammar_path)
+
+lexicon_helper = """
+  def __viewer_lexicon__ do
+    %{
+      determiners: @determiners |> Map.keys() |> Enum.sort(),
+      nouns: @nouns |> Map.keys() |> Enum.sort(),
+      adjectives: Enum.sort(@adjectives),
+      verbs: @verbs |> Map.keys() |> Enum.sort(),
+      prepositions: Enum.sort(@prepositions)
+    }
+  end
+"""
+
+has_lexicon_attrs =
+  Enum.all?(
+    ["@determiners", "@nouns", "@adjectives", "@verbs", "@prepositions"],
+    &String.contains?(lib_source, &1)
+  )
+
+eval_source =
+  if has_lexicon_attrs do
+    Regex.replace(~r/\bend(?:\s|#[^\n]*)*\z/, lib_source, "\n#{lexicon_helper}\nend\n")
+  else
+    lib_source
+  end
+
+Code.eval_string(eval_source, [], file: grammar_path)
 
 defmodule ViewerGrammarRunner do
   def run do
@@ -17,10 +43,26 @@ defmodule ViewerGrammarRunner do
     payload =
       case mode do
         "sentence" -> run_sentence_mode()
+        "lexicon" -> run_lexicon_mode()
         _ -> run_file_mode()
       end
 
     IO.puts(JSON.encode!(payload))
+  end
+
+  defp extract_lexicon do
+    if function_exported?(Grammar, :__viewer_lexicon__, 0) do
+      apply(Grammar, :__viewer_lexicon__, [])
+    else
+      nil
+    end
+  end
+
+  defp run_lexicon_mode do
+    %{
+      ok: true,
+      lexicon: extract_lexicon()
+    }
   end
 
   defp run_sentence_mode do
@@ -38,7 +80,8 @@ defmodule ViewerGrammarRunner do
       total: 1,
       validCount: valid_count,
       invalidCount: 1 - valid_count,
-      results: [item]
+      results: [item],
+      lexicon: extract_lexicon()
     }
   end
 
@@ -70,7 +113,8 @@ defmodule ViewerGrammarRunner do
           total: total,
           validCount: valid_count,
           invalidCount: total - valid_count,
-          results: items
+          results: items,
+          lexicon: extract_lexicon()
         }
 
       {:error, _} ->
@@ -81,6 +125,7 @@ defmodule ViewerGrammarRunner do
           validCount: 0,
           invalidCount: 0,
           results: [],
+          lexicon: extract_lexicon(),
           error: "file_not_found(#{file_path})"
         }
     end

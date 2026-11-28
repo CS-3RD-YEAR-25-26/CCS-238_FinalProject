@@ -40,6 +40,7 @@ run_grid_mode(Dict) :-
                 timeMs: null,
                 verified: false,
                 unique: false,
+                hasMore: false,
                 solutionCount: 0,
                 solutions: [],
                 status: "Error",
@@ -53,33 +54,47 @@ run_grid_mode(Dict) :-
 
 solve_and_build(Board, Dict) :-
     get_time(T0),
-    sudoku:find_solutions(Board, 3, Result),
+    sudoku:find_solutions(Board, 4, Result),
     get_time(T1),
     ElapsedMs is (T1 - T0) * 1000.0,
-    (   Result = ok(Solutions)
-    ->  build_ok_dict(Solutions, ElapsedMs, Dict)
+    (   Result = ok(AllSolutions)
+    ->  build_ok_dict(AllSolutions, ElapsedMs, Dict)
     ;   build_error_dict(Result, ElapsedMs, Dict)
     ).
 
-build_ok_dict(Solutions, ElapsedMs, Dict) :-
-    Solutions = [First|More],
+build_ok_dict(AllSolutions, ElapsedMs, Dict) :-
+    AllSolutions = [First|_],
     (   sudoku:verify_solution(First)
     ->  Verified = true, VerLabel = "PASS"
     ;   Verified = false, VerLabel = "FAIL"
     ),
-    length(Solutions, Count),
-    (   More == []
-    ->  Unique = true,
+    length(AllSolutions, FoundCount),
+    (   FoundCount =:= 1
+    ->  Solutions = AllSolutions,
+        Count = 1,
+        Unique = true,
+        HasMore = false,
         Status = VerLabel,
         Output = "ok(Solution) · Unique",
         RawTerm = "ok(Solution)"
-    ;   Unique = false,
-        (   Count >= 3
-        ->  Status = "3+ Sols",
-            Output = "ok([S1, S2, S3]) · CLP(FD)",
+    ;   FoundCount > 3
+    ->  AllSolutions = [S1, S2, S3|_],
+        Solutions = [S1, S2, S3],
+        Count = 3,
+        Unique = false,
+        HasMore = true,
+        Status = "3+ Sols",
+        Output = "ok([S1, S2, S3, ...]) · CLP(FD)",
+        RawTerm = "ok([S1, S2, S3, ...])"
+    ;   Solutions = AllSolutions,
+        Count = FoundCount,
+        Unique = false,
+        HasMore = false,
+        format(string(Status), "~w Sols", [Count]),
+        (   Count =:= 3
+        ->  Output = "ok([S1, S2, S3]) · CLP(FD)",
             RawTerm = "ok([S1, S2, S3])"
-        ;   format(string(Status), "~w Sols", [Count]),
-            Output = "ok([S1, S2]) · CLP(FD)",
+        ;   Output = "ok([S1, S2]) · CLP(FD)",
             RawTerm = "ok([S1, S2])"
         )
     ),
@@ -88,6 +103,7 @@ build_ok_dict(Solutions, ElapsedMs, Dict) :-
         timeMs: ElapsedMs,
         verified: Verified,
         unique: Unique,
+        hasMore: HasMore,
         solutionCount: Count,
         solutions: Solutions,
         status: Status,
@@ -105,6 +121,7 @@ build_error_dict(Result, ElapsedMs, Dict) :-
         timeMs: ElapsedMs,
         verified: false,
         unique: false,
+        hasMore: false,
         solutionCount: 0,
         solutions: [],
         status: Status,

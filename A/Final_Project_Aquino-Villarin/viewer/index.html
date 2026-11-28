@@ -1,14 +1,18 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Prolog vs. Elixir — CCS 238</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Outfit:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Outfit:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap"
+    rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
 </head>
+
 <body>
   <div class="app-shell">
     <!-- Left Navigation Sidebar -->
@@ -49,14 +53,17 @@
         </div>
 
         <div class="header-actions" id="stageActions">
-          <button class="icon-btn" id="refreshBtn" type="button" title="Rescan inputs/ and solvers" aria-label="Rescan project folders">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <button class="icon-btn" id="refreshBtn" type="button" title="Rescan inputs/ and solvers"
+            aria-label="Rescan project folders">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+              stroke-linejoin="round" aria-hidden="true">
               <path d="M21 12a9 9 0 1 1-2.64-6.36" />
               <path d="M21 3v6h-6" />
             </svg>
           </button>
           <button class="icon-btn" id="resetBtn" type="button" title="Reset view" aria-label="Reset view">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+              stroke-linejoin="round" aria-hidden="true">
               <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
               <path d="M3 3v5h5" />
             </svg>
@@ -94,9 +101,12 @@
 
               <div class="segmented-control" role="tablist" aria-label="View mode">
                 <span class="segment-thumb" id="segmentThumb" aria-hidden="true"></span>
-                <button class="segment-btn is-active" data-mode="prolog" role="tab" aria-selected="true" type="button">Prolog</button>
-                <button class="segment-btn" data-mode="elixir" role="tab" aria-selected="false" type="button">Elixir</button>
-                <button class="segment-btn" data-mode="split" role="tab" aria-selected="false" type="button">Split</button>
+                <button class="segment-btn is-active" data-mode="prolog" role="tab" aria-selected="true"
+                  type="button">Prolog</button>
+                <button class="segment-btn" data-mode="elixir" role="tab" aria-selected="false"
+                  type="button">Elixir</button>
+                <button class="segment-btn" data-mode="split" role="tab" aria-selected="false"
+                  type="button">Split</button>
               </div>
             </div>
 
@@ -112,14 +122,16 @@
                   <span class="dot dot-purple"></span>
                   <span>Prolog</span>
                 </div>
-                <div class="sudoku-grid is-compact" id="prologSplitGrid" role="grid" aria-label="Prolog Sudoku board"></div>
+                <div class="sudoku-grid is-compact" id="prologSplitGrid" role="grid" aria-label="Prolog Sudoku board">
+                </div>
               </div>
               <div class="split-card">
                 <div class="split-label">
                   <span class="dot dot-teal"></span>
                   <span>Elixir</span>
                 </div>
-                <div class="sudoku-grid is-compact" id="elixirSplitGrid" role="grid" aria-label="Elixir Sudoku board"></div>
+                <div class="sudoku-grid is-compact" id="elixirSplitGrid" role="grid" aria-label="Elixir Sudoku board">
+                </div>
               </div>
             </div>
 
@@ -193,23 +205,29 @@
                 <span class="case-pill" id="grammarCaseTag">—</span>
               </div>
 
-              <div class="grammar-filters" id="grammarFilters" role="tablist" aria-label="Filter sentences">
-                <button class="mini-pill is-active" data-filter="all" type="button">All</button>
-                <button class="mini-pill" data-filter="valid" type="button">Valid</button>
-                <button class="mini-pill" data-filter="invalid" type="button">Invalid</button>
+              <div class="grammar-controls">
+                <div class="segmented-control is-binary" id="grammarLangControl" role="tablist"
+                  aria-label="Grammar engine">
+                  <span class="segment-thumb" id="grammarLangThumb" aria-hidden="true"></span>
+                  <button class="segment-btn is-active" data-grammar-lang="prolog" role="tab" aria-selected="true"
+                    type="button">Prolog</button>
+                  <button class="segment-btn" data-grammar-lang="elixir" role="tab" aria-selected="false"
+                    type="button">Elixir</button>
+                </div>
+
+                <div class="grammar-filters" id="grammarFilters" role="tablist" aria-label="Filter sentences">
+                  <button class="mini-pill is-active" data-filter="all" type="button">All</button>
+                  <button class="mini-pill" data-filter="valid" type="button">Valid</button>
+                  <button class="mini-pill" data-filter="invalid" type="button">Invalid</button>
+                </div>
               </div>
             </div>
 
             <!-- Custom sentence live checker input -->
             <div class="grammar-custom-box is-hidden" id="grammarCustomBox">
               <div class="grammar-input-row">
-                <input
-                  type="text"
-                  id="grammarSentenceInput"
-                  class="grammar-input"
-                  placeholder="Type a sentence (e.g. the happy cat sleeps in the park)"
-                  autocomplete="off"
-                />
+                <input type="text" id="grammarSentenceInput" class="grammar-input"
+                  placeholder="Type a sentence (e.g. the happy cat sleeps in the park)" autocomplete="off" />
               </div>
               <div class="lexicon-bar" id="lexiconBar"></div>
             </div>
@@ -269,9 +287,9 @@
                 <div class="compare-head">
                   <div class="compare-name">
                     <span>Elixir</span>
-                    <span class="compare-algo" id="gElixirAlgo">Parser</span>
+                    <span class="compare-algo" id="gElixirAlgo">CPS Parser</span>
                   </div>
-                  <span class="status-badge" id="gElixirStatus">Pending</span>
+                  <span class="status-badge" id="gElixirStatus">Ready</span>
                 </div>
                 <div class="compare-output" id="gElixirOutput">—</div>
                 <div class="speed-track">
@@ -328,11 +346,11 @@
             <div class="stat-tiles">
               <div class="stat-tile">
                 <div class="stat-value" id="mStatProlog">—</div>
-                <div class="stat-label">Prolog</div>
+                <div class="stat-label" id="mStatPrologLabel">Prolog</div>
               </div>
               <div class="stat-tile">
                 <div class="stat-value" id="mStatElixir">—</div>
-                <div class="stat-label">Elixir</div>
+                <div class="stat-label" id="mStatElixirLabel">Elixir</div>
               </div>
               <div class="stat-tile">
                 <div class="stat-value" id="mStatStatus">—</div>
@@ -389,11 +407,12 @@
 
       <div class="panel-footer" id="panelFooter">
         <span class="panel-folder" id="panelFolder">inputs/</span>
-        <span class="panel-sync">Live</span>
+        <span class="panel-sync" id="panelSync">Live</span>
       </div>
     </aside>
   </div>
 
   <script src="app.js"></script>
 </body>
+
 </html>
