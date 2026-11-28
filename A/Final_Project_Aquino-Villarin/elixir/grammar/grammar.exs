@@ -235,19 +235,41 @@ defmodule Grammar do
     |> Enum.reject(&(&1 == ""))
   end
 
-  # Builds one output line in the form:
+  # Pairs a line with its result, so both can be passed around together
+  # as one {line, result} tuple.
+  def check(line), do: {line, classify(tokenize(line))}
+
+  # Builds one output file line in the form:
   #   STATUS | sentence | parse tree or reason
-  def result_line(line) do
-    case classify(tokenize(line)) do
-      {:valid, tree} -> "VALID | #{line} | #{render(tree)}"
-      {:invalid, reason} -> "INVALID | #{line} | #{reason}"
-    end
-  end
+  def file_line({line, {:valid, tree}}), do: "VALID | #{line} | #{render(tree)}"
+  def file_line({line, {:invalid, reason}}), do: "INVALID | #{line} | #{reason}"
 
   # Turns a tree tuple into Prolog-style text. The first clause matches
   # a {name, children} tuple and the second matches a plain word.
   defp render({name, children}), do: "#{name}(#{Enum.map_join(children, ",", &render/1)})"
   defp render(word) when is_binary(word), do: word
+
+  # Prints one result in the terminal. A valid sentence is followed by
+  # its parse tree, one part per line.
+  def show({line, {:valid, tree}}) do
+    IO.puts("VALID: #{line}")
+    show_tree(tree, 1)
+    IO.puts("")
+  end
+
+  def show({line, {:invalid, reason}}), do: IO.puts("INVALID: #{line}\n  reason: #{reason}\n")
+
+  # A part holding one word, such as {:det, ["the"]}, is printed on a
+  # single line. A phrase prints its name, then its parts one level
+  # deeper. String.duplicate/2 repeats the indentation for each level.
+  defp show_tree({name, [word]}, depth) when is_binary(word) do
+    IO.puts("#{String.duplicate("  ", depth)}#{name}: #{word}")
+  end
+
+  defp show_tree({name, parts}, depth) do
+    IO.puts("#{String.duplicate("  ", depth)}#{name}")
+    Enum.each(parts, &show_tree(&1, depth + 1))
+  end
 
   # ---------------------------------------------------------------------
   # File input and output
@@ -266,17 +288,17 @@ defmodule Grammar do
       |> String.split("\n")
       |> Enum.map(&String.trim/1)
       |> Enum.reject(&(&1 == ""))
-      |> Enum.map(&result_line/1)
+      |> Enum.map(&check/1)
 
-    File.write!(output, Enum.map_join(results, &(&1 <> "\n")))
-    Enum.each(results, &IO.puts/1)
+    File.write!(output, Enum.map_join(results, &(file_line(&1) <> "\n")))
+    Enum.each(results, &show/1)
   end
 
   # With no arguments the whole input file is checked. Otherwise the
   # arguments are joined back into one sentence and only that sentence
   # is checked and printed; the output file is left alone.
   def main([]), do: check_file()
-  def main(args), do: args |> Enum.join(" ") |> result_line() |> IO.puts()
+  def main(args), do: args |> Enum.join(" ") |> check() |> show()
 end
 
 # System.argv() is the list of words typed after the file name.

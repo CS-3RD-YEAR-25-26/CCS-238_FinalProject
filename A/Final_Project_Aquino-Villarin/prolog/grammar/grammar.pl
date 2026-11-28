@@ -178,15 +178,41 @@ tokenize(Line, Words) :-
     exclude(==(""), Pieces, NonEmpty),
     maplist(atom_string, Words, NonEmpty).
 
-% Builds one output line in the form:
-%   STATUS | sentence | parse tree or reason
-result_line(Line, Text) :-
+% Pairs a line with its result, so both can be passed around together
+% as one Line-Result term.
+check(Line, Line-Result) :-
     tokenize(Line, Words),
-    classify(Words, Result),
-    (   Result = valid(Tree)
-    ->  format(string(Text), "VALID | ~w | ~w", [Line, Tree])
-    ;   Result = invalid(Reason),
-        format(string(Text), "INVALID | ~w | ~w", [Line, Reason])
+    classify(Words, Result).
+
+% Builds one output file line in the form:
+%   STATUS | sentence | parse tree or reason
+file_line(Line-valid(Tree), Text) :-
+    format(string(Text), "VALID | ~w | ~w", [Line, Tree]).
+file_line(Line-invalid(Reason), Text) :-
+    format(string(Text), "INVALID | ~w | ~w", [Line, Reason]).
+
+% Prints one result in the terminal. A valid sentence is followed by
+% its parse tree, one part per line.
+show(Line-valid(Tree)) :-
+    format("VALID: ~w~n", [Line]),
+    show_tree(Tree, 1),
+    nl.
+show(Line-invalid(Reason)) :-
+    format("INVALID: ~w~n  reason: ~w~n~n", [Line, Reason]).
+
+% =.. splits a term into its name and its arguments, so det(the) gives
+% [det, the] and np(det(the), n(dog)) gives [np, det(the), n(dog)].
+% A part holding one word is printed on a single line. A phrase prints
+% its name, then its parts one level deeper. ~*c prints a character
+% a given number of times, which is used here for the indentation.
+show_tree(Tree, Depth) :-
+    Tree =.. [Name|Parts],
+    Indent is Depth * 2,
+    (   Parts = [Word], atom(Word)
+    ->  format("~*c~w: ~w~n", [Indent, 0'\s, Name, Word])
+    ;   format("~*c~w~n", [Indent, 0'\s, Name]),
+        Next is Depth + 1,
+        forall(member(Part, Parts), show_tree(Part, Next))
     ).
 
 
@@ -209,8 +235,8 @@ main :-
     ->  check_file
     ;   atomic_list_concat(Args, ' ', Joined),
         atom_string(Joined, Line),
-        result_line(Line, Text),
-        format("~w~n", [Text])
+        check(Line, Result),
+        show(Result)
     ).
 
 % setup_call_cleanup/3 makes sure the output file is closed even if
@@ -220,9 +246,10 @@ check_file :-
     atomic_list_concat([Dir, '/../../inputs/grammar/sentences.txt'], InFile),
     atomic_list_concat([Dir, '/../../output/prolog/grammar.txt'], OutFile),
     read_lines(InFile, Lines),
-    maplist(result_line, Lines, Results),
+    maplist(check, Lines, Results),
+    maplist(file_line, Results, Texts),
     setup_call_cleanup(
         open(OutFile, write, Out),
-        forall(member(R, Results), format(Out, "~w~n", [R])),
+        forall(member(T, Texts), format(Out, "~w~n", [T])),
         close(Out)),
-    forall(member(R, Results), format("~w~n", [R])).
+    forall(member(R, Results), show(R)).
