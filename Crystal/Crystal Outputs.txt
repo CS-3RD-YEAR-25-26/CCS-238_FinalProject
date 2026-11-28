@@ -90,4 +90,50 @@ type of that expression         = (Float64 | Nil)
 "forty-two" is a String
 4.2 is a Float64
 
+======================================================
 
+COMPILE ERROR OUTPUTS
+
+======================================================
+
+e1_ghost.cr
+
+======================================================
+
+In e1_ghost.cr:18:26
+
+ 18 | things.each { |t| puts t.area } # <- error: Ghost has no method 'area'
+                               ^---
+Error: undefined method 'area' for Ghost (compile-time type is (Circle | Ghost))
+
+=====================================================
+
+e2_nil.cr
+
+======================================================
+
+In e2_nil.cr:20:12
+
+ 20 | puts shape.area # <- error: Nil has no method 'area'
+
+ =====================================================
+
+e3_wrong_type.cr
+
+======================================================
+
+In e3_wrong_type.cr:16:18
+
+ 16 | bad = Circle.new("ten") # <- error: expected Float64, not String
+
+ =====================================================
+
+e4_missing_abstract
+
+======================================================
+
+In e4_missing_abstract.cr:9:1
+
+ 9 | class Hexagon < Shape
+     ^
+Error: abstract `def Shape#area()` must be implemented by Hexagon
