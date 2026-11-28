@@ -2,9 +2,25 @@
  Program 3 (Smalltalk): Dynamic typing
  Problem: compute areas of different shapes polymorphically, then feed the
  program bad input and see WHEN and HOW each failure appears.
- Run:     gst 03_typing.st
+ Run:     gst program3_typing.st
  Tested:  GNU Smalltalk 3.2.92
 ====================================================================="
+
+"--- Helper: print a number with 2 decimals WITHOUT Float>>printString -----
+ Some gst 3.2.x builds fail with ZeroDivide inside Float>>printOn: (the
+ float-printing routine), so we never ask a Float to print itself. We round
+ to whole cents (an Integer) and assemble the text ourselves.
+ '//' is integer division, '\\' is remainder, ',' concatenates strings."
+Number extend [
+    asFixed2 [
+        | cents |
+        cents := (self * 100) rounded.
+        ^(cents < 0 ifTrue: ['-'] ifFalse: ['']),
+            (cents abs // 100) printString, '.',
+            (cents abs \\ 100 < 10 ifTrue: ['0'] ifFalse: ['']),
+            (cents abs \\ 100) printString
+    ]
+]
 
 "--- The class hierarchy --------------------------------------------------
  Nothing declares a type: instance variables, parameters and return values
@@ -15,8 +31,8 @@ Object subclass: Shape [
     area [ ^self subclassResponsibility ]
 
     describe [
-        "', ' concatenates strings. We round to 2 decimals using integers."
-        ^self class name, ' area=', ((self area * 100) rounded / 100.0) printString
+        "', ' concatenates strings; asFixed2 is our helper from above."
+        ^self class name, ' area=', self area asFixed2
     ]
 ]
 
@@ -77,7 +93,7 @@ things add: (Circle radius: 1);
        add: Shape new.               "abstract method called"
 
 things do: [:t |
-    [Transcript showCr: t class name, ' -> area ', t area printString]
+    [Transcript showCr: t class name, ' -> area ', t area asFixed2]
         on: Error
         do: [:e |
             Transcript showCr: t class name, ' -> RUNTIME ',

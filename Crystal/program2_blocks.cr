@@ -3,6 +3,7 @@
 # Problem: (1) write our own each/map/inject, (2) build closures that keep
 # private state, (3) return early from inside a block, (4) write a custom
 # control structure.
+# Run:    crystal run program2_blocks.cr
 # Tested: Crystal 1.11.2
 # =====================================================================
 

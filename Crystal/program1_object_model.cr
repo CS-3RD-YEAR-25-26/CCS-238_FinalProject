@@ -2,6 +2,7 @@
 # Program 1 (Crystal): "Everything is an object"
 # Problem: inspect the class of many kinds of values, extend a built-in
 # type with new methods, and look at what is (and isn't) an object.
+# Run:    crystal run program1_object_model.cr
 # Tested: Crystal 1.11.2
 # =====================================================================
 

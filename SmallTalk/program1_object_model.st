@@ -2,9 +2,25 @@
  Program 1 (Smalltalk): 'Everything is an object'
  Problem: inspect the class of many kinds of values, extend a built-in
  class with new methods, and show that control flow is message passing.
- Run:     gst 01_objects.st
+ Run:     gst program1_object_model.st
  Tested:  GNU Smalltalk 3.2.92
 ====================================================================="
+
+"--- Helper: print a number with 2 decimals WITHOUT Float>>printString -----
+ Some gst 3.2.x builds fail with ZeroDivide inside Float>>printOn: (the
+ float-printing routine), so we never ask a Float to print itself. We round
+ to whole cents (an Integer) and assemble the text ourselves.
+ '//' is integer division, '\\' is remainder, ',' concatenates strings."
+Number extend [
+    asFixed2 [
+        | cents |
+        cents := (self * 100) rounded.
+        ^(cents < 0 ifTrue: ['-'] ifFalse: ['']),
+            (cents abs // 100) printString, '.',
+            (cents abs \\ 100 < 10 ifTrue: ['0'] ifFalse: ['']),
+            (cents abs \\ 100) printString
+    ]
+]
 
 "--- Part A: extending a built-in class --------------------------------
  'Integer extend [ ... ]' is gst's bracket syntax for REOPENING an existing
@@ -42,13 +58,15 @@ Transcript showCr: '12 isPerfect   = ', 12 isPerfect printString.
 | samples short |
 samples := OrderedCollection new.
 "A semicolon starts a CASCADE: every message goes to the same receiver."
-samples add: 42; add: 3.14; add: (3/4); add: 100 factorial;
+samples add: 42; add: 3.14; add: (3/4);
         add: true; add: nil; add: 'text'; add: #sym; add: $a;
         add: Integer; add: [:x | x]; add: (1 to: 3).
 
 "A block with its own temp: [:param | | temp | ...]"
 short := [:obj | | s |
-    s := obj printString.
+    s := obj isFloat
+        ifTrue: [obj asFixed2]
+        ifFalse: [obj printString].
     s size > 12 ifTrue: [s copyFrom: 1 to: 12] ifFalse: [s]].
 
 Transcript showCr: ''.

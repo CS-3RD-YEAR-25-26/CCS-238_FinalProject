@@ -3,7 +3,7 @@
  Problem: (1) write our own each/map/inject, (2) build closures that keep
  private state, (3) return early from inside a block, (4) write a custom
  control structure.
- Run:     gst 02_blocks.st
+ Run:     gst program2_blocks.st
  Tested:  GNU Smalltalk 3.2.92
 ====================================================================="
 
