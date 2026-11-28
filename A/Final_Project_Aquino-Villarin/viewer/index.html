@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Prolog vs. Elixir — CCS 238</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Outfit:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Left Navigation Sidebar -->
+    <aside class="sidebar" aria-label="Primary navigation">
+      <div class="brand">
+        <span class="brand-bars" aria-hidden="true">
+          <span class="bar bar-teal"></span>
+          <span class="bar bar-coral"></span>
+          <span class="bar bar-purple"></span>
+        </span>
+        <span class="brand-name">CCS 238</span>
+      </div>
+
+      <nav class="nav-list" aria-label="Problems">
+        <button class="nav-item is-active" data-problem="sudoku" type="button">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" rx="1.5" />
+            <rect x="14" y="3" width="7" height="7" rx="1.5" />
+            <rect x="3" y="14" width="7" height="7" rx="1.5" />
+            <rect x="14" y="14" width="7" height="7" rx="1.5" />
+          </svg>
+          <span>Sudoku</span>
+        </button>
+
+        <button class="nav-item" data-problem="grammar" type="button">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 7h16" />
+            <path d="M4 12h10" />
+            <path d="M4 17h13" />
+          </svg>
+          <span>Grammar</span>
+        </button>
+
+        <button class="nav-item" data-problem="mystery" type="button">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-3.5-3.5" />
+          </svg>
+          <span>Mystery</span>
+        </button>
+      </nav>
+
+      <div class="lang-legend" aria-label="Languages">
+        <div class="legend-item">
+          <span class="dot dot-purple"></span>
+          <span>Prolog</span>
+          <span class="legend-ver">SWI 11</span>
+        </div>
+        <div class="legend-item">
+          <span class="dot dot-teal"></span>
+          <span>Elixir</span>
+          <span class="legend-ver">1.20</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main White Stage -->
+    <main class="main-stage">
+      <header class="stage-header">
+        <div class="header-titles">
+          <h1 class="page-title">Prolog vs. Elixir</h1>
+          <p class="page-subtitle">Aquino · Villarin</p>
+        </div>
+
+        <div class="header-actions" id="sudokuActions">
+          <button class="icon-btn" id="resetBtn" type="button" title="Reset board" aria-label="Reset board">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+              <path d="M3 3v5h5" />
+            </svg>
+          </button>
+          <button class="primary-btn" id="solveBtn" type="button">
+            <span class="btn-label">Solve</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Signature 3 Colored Problem Cards -->
+      <section class="problem-cards" aria-label="Problem selector">
+        <button class="problem-card card-purple is-active" data-problem="sudoku" type="button">
+          <div class="card-top">
+            <span class="card-badge">01</span>
+            <span class="card-dot" aria-hidden="true"></span>
+          </div>
+          <div class="card-title">Sudoku</div>
+          <div class="card-meta">7 cases <span>|</span> Ready</div>
+          <div class="card-progress">
+            <div class="card-progress-fill" style="width: 100%"></div>
+          </div>
+        </button>
+
+        <button class="problem-card card-teal" data-problem="grammar" type="button">
+          <div class="card-top">
+            <span class="card-badge">02</span>
+            <span class="card-dot" aria-hidden="true"></span>
+          </div>
+          <div class="card-title">Grammar</div>
+          <div class="card-meta">Pending</div>
+          <div class="card-progress">
+            <div class="card-progress-fill" style="width: 0%"></div>
+          </div>
+        </button>
+
+        <button class="problem-card card-coral" data-problem="mystery" type="button">
+          <div class="card-top">
+            <span class="card-badge">03</span>
+            <span class="card-dot" aria-hidden="true"></span>
+          </div>
+          <div class="card-title">Mystery</div>
+          <div class="card-meta">Pending</div>
+          <div class="card-progress">
+            <div class="card-progress-fill" style="width: 0%"></div>
+          </div>
+        </button>
+      </section>
+
+      <!-- Dynamic Problem Workspace -->
+      <section class="workspace" id="workspace">
+        <!-- Sudoku View -->
+        <div class="sudoku-view" id="sudokuView">
+          <!-- Left: Interactive Board Column -->
+          <div class="board-column">
+            <div class="section-bar">
+              <div class="section-heading-group">
+                <h2 class="section-title" id="caseTitle">Easy</h2>
+                <span class="case-pill" id="caseTag">30 clues</span>
+              </div>
+
+              <div class="segmented-control" role="tablist" aria-label="View mode">
+                <span class="segment-thumb" id="segmentThumb" aria-hidden="true"></span>
+                <button class="segment-btn is-active" data-mode="prolog" role="tab" aria-selected="true" type="button">Prolog</button>
+                <button class="segment-btn" data-mode="elixir" role="tab" aria-selected="false" type="button">Elixir</button>
+                <button class="segment-btn" data-mode="split" role="tab" aria-selected="false" type="button">Split</button>
+              </div>
+            </div>
+
+            <!-- Single Interactive Board -->
+            <div class="board-frame" id="singleBoardFrame">
+              <div class="sudoku-grid" id="mainGrid" role="grid" aria-label="9 by 9 Sudoku board"></div>
+            </div>
+
+            <!-- Split Side-by-Side Boards -->
+            <div class="split-boards is-hidden" id="splitBoardFrame">
+              <div class="split-card">
+                <div class="split-label">
+                  <span class="dot dot-purple"></span>
+                  <span>Prolog</span>
+                </div>
+                <div class="sudoku-grid is-compact" id="prologSplitGrid" role="grid" aria-label="Prolog Sudoku board"></div>
+              </div>
+              <div class="split-card">
+                <div class="split-label">
+                  <span class="dot dot-teal"></span>
+                  <span>Elixir</span>
+                </div>
+                <div class="sudoku-grid is-compact" id="elixirSplitGrid" role="grid" aria-label="Elixir Sudoku board"></div>
+              </div>
+            </div>
+
+            <!-- Minimal contextual controls (only shown when needed) -->
+            <div class="board-footer" id="boardFooter">
+              <div class="solution-switcher is-hidden" id="solutionSwitcher">
+                <button class="mini-pill is-active" data-sol="0" type="button">Sol 1</button>
+                <button class="mini-pill" data-sol="1" type="button">Sol 2</button>
+              </div>
+              <button class="text-action is-hidden" id="clearCustomBtn" type="button">Clear</button>
+              <span class="board-hint" id="boardHint"></span>
+            </div>
+          </div>
+
+          <!-- Right: Statistics & Language Comparison Column -->
+          <div class="stats-column">
+            <div class="section-bar">
+              <h2 class="section-title">Statistics</h2>
+            </div>
+
+            <!-- Chaart-inspired minimalist square metric tiles -->
+            <div class="stat-tiles">
+              <div class="stat-tile">
+                <div class="stat-value" id="statProlog">13.2<span class="stat-unit">ms</span></div>
+                <div class="stat-label">Prolog</div>
+              </div>
+              <div class="stat-tile">
+                <div class="stat-value" id="statElixir">1.2<span class="stat-unit">ms</span></div>
+                <div class="stat-label">Elixir</div>
+              </div>
+              <div class="stat-tile stat-tile-accent">
+                <div class="stat-value" id="statDelta">10.7<span class="stat-unit">×</span></div>
+                <div class="stat-label" id="statDeltaLabel">Faster</div>
+              </div>
+            </div>
+
+            <!-- Chaart-inspired white cards with signature colored left pill bars -->
+            <div class="compare-cards">
+              <article class="compare-card accent-purple" id="prologCard">
+                <div class="compare-head">
+                  <div class="compare-name">
+                    <span>Prolog</span>
+                    <span class="compare-algo">CLP(FD)</span>
+                  </div>
+                  <span class="status-badge" id="prologStatus">Ready</span>
+                </div>
+                <div class="compare-output" id="prologOutput">Unique · PASS</div>
+                <div class="speed-track">
+                  <div class="speed-fill speed-purple" id="prologBar" style="width: 0%"></div>
+                </div>
+              </article>
+
+              <article class="compare-card accent-teal" id="elixirCard">
+                <div class="compare-head">
+                  <div class="compare-name">
+                    <span>Elixir</span>
+                    <span class="compare-algo">MRV + CP</span>
+                  </div>
+                  <span class="status-badge" id="elixirStatus">Ready</span>
+                </div>
+                <div class="compare-output" id="elixirOutput">Unique · PASS</div>
+                <div class="speed-track">
+                  <div class="speed-fill speed-teal" id="elixirBar" style="width: 0%"></div>
+                </div>
+              </article>
+            </div>
+          </div>
+        </div>
+
+        <!-- Minimal Empty Placeholder for Grammar & Mystery -->
+        <div class="empty-view is-hidden" id="emptyView">
+          <div class="empty-dashed-box">
+            <div class="empty-icon-wrap" id="emptyIconWrap">
+              <svg id="emptyIconSvg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 7h16" />
+                <path d="M4 12h10" />
+                <path d="M4 17h13" />
+              </svg>
+            </div>
+            <h2 class="empty-title" id="emptyTitle">Grammar</h2>
+            <p class="empty-caption">Not filled yet</p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Right Warm Cream Panel (Chaart Calendar-inspired Test Cases) -->
+    <aside class="right-panel" aria-label="Test cases">
+      <div class="panel-header">
+        <h2 class="panel-title" id="panelTitle">Test Cases</h2>
+        <span class="panel-count" id="panelCount">7</span>
+      </div>
+
+      <div class="case-groups" id="caseGroups"></div>
+
+      <div class="panel-empty is-hidden" id="panelEmpty">
+        <span>No cases yet</span>
+      </div>
+    </aside>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
