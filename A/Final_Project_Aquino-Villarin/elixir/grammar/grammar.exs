@@ -270,6 +270,7 @@ defmodule Grammar do
     results =
       input
       |> File.read!()
+      |> String.replace_prefix(<<0xFEFF::utf8>>, "")
       |> String.split("\n")
       |> Enum.map(&String.trim/1)
       |> Enum.reject(&(&1 == ""))
