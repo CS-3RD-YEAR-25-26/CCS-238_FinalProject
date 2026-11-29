@@ -928,7 +928,7 @@ button:focus-visible,
 
 .stat-tiles {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
   margin-bottom: 18px;
 }
@@ -936,13 +936,17 @@ button:focus-visible,
 .stat-tile {
   background: var(--surface-tile);
   border-radius: var(--radius-tile);
-  padding: 16px 12px;
+  padding: 15px 16px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  min-height: 94px;
+  min-height: 84px;
   min-width: 0;
   transition: transform 0.22s var(--ease-spring), background 0.22s;
+}
+
+.stat-tile:nth-child(3) {
+  grid-column: 1 / -1;
 }
 
 .stat-tile:hover {
@@ -951,7 +955,7 @@ button:focus-visible,
 
 .stat-value {
   font-family: var(--font-display);
-  font-size: clamp(19px, 1.9vw, 28px);
+  font-size: clamp(18px, 1.65vw, 24px);
   font-weight: 500;
   letter-spacing: -0.035em;
   color: var(--ink-primary);
@@ -1749,23 +1753,6 @@ button:focus-visible,
 /* ==========================================================================
    Mystery Live Workspace
    ========================================================================== */
-
-.mystery-view .stat-tiles {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.mystery-view .stat-tile {
-  padding: 15px 16px;
-  min-height: 84px;
-}
-
-.mystery-view .stat-tile:nth-child(3) {
-  grid-column: 1 / -1;
-}
-
-.mystery-view .stat-value {
-  font-size: clamp(18px, 1.65vw, 24px);
-}
 
 .mystery-custom-box,
 .mystery-card {
