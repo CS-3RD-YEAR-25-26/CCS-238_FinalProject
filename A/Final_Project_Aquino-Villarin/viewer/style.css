@@ -309,15 +309,15 @@ button:focus-visible,
    ========================================================================== */
 
 .main-stage {
+  --stage-pad-x: 40px;
   background: var(--surface-white);
-  padding: 34px 40px 36px;
+  padding: 34px 0 0;
   display: flex;
   flex-direction: column;
-  gap: 30px;
+  gap: 26px;
   min-width: 0;
   min-height: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
+  overflow: hidden;
 }
 
 .stage-header {
@@ -325,6 +325,8 @@ button:focus-visible,
   align-items: center;
   justify-content: space-between;
   gap: 20px;
+  padding: 0 var(--stage-pad-x);
+  flex-shrink: 0;
 }
 
 .page-title {
@@ -422,6 +424,8 @@ button:focus-visible,
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 18px;
+  padding: 0 var(--stage-pad-x);
+  flex-shrink: 0;
 }
 
 .problem-card {
@@ -542,8 +546,12 @@ button:focus-visible,
 
 .workspace {
   flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 4px var(--stage-pad-x) 36px;
 }
 
 .sudoku-view {
@@ -1278,7 +1286,12 @@ button:focus-visible,
   }
 
   .main-stage {
-    padding: 28px 28px;
+    --stage-pad-x: 28px;
+    padding: 28px 0 0;
+  }
+
+  .workspace {
+    padding-bottom: 28px;
   }
 
   .sudoku-view {
@@ -1297,6 +1310,11 @@ button:focus-visible,
     height: auto;
     max-height: none;
     min-height: auto;
+  }
+
+  .main-stage,
+  .workspace {
+    overflow: visible;
   }
 
   .sidebar {
@@ -1376,6 +1394,8 @@ button:focus-visible,
   border: 1px solid rgba(250, 123, 80, 0.32);
   border-radius: var(--radius-tile);
   padding: 16px 20px;
+  margin: 0 var(--stage-pad-x);
+  flex-shrink: 0;
   color: var(--ink-primary);
 }
 
