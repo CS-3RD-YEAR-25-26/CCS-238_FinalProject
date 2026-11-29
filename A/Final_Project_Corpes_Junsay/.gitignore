@@ -1,0 +1,25 @@
+# Gradle & Kotlin build outputs
+.gradle/
+build/
+.kotlin/
+*.class
+*.jar
+!gradle/wrapper/gradle-wrapper.jar
+
+# GNU Cim (Simula 67) generated C code, objects, and executables
+*.c
+*.o
+*.atr
+01-shapes/simula/shapes
+01-shapes/simula/leak
+02-generator/simula/fib
+03-queue-sim/simula/queue
+04-null-refs/simula/nullref
+
+# IDE, OS, and stray draft files
+.vscode/
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+*.zip
