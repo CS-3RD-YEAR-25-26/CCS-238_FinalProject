@@ -1,0 +1,139 @@
+===========================================
+crystal program 1 output:
+
+=== Part A: new methods on the built-in Int type ===
+21.double       = 42
+6.perfect?      = true
+28.perfect?     = true
+12.perfect?     = false
+28_i64.perfect? = true   (Int64 works too: same method, new instance)
+
+=== Part B: value -> runtime class -> class of that class ===
+42 -> Int32 -> Class
+3.14 -> Float64 -> Class
+true -> Bool -> Class
+nil -> Nil -> Class
+"text" -> String -> Class
+:sym -> Symbol -> Class
+'a' -> Char -> Class
+Int32 -> Class -> Class
+1..3 -> Range(Int32, Int32) -> Class
+#<Proc(Int32 -> Proc(Int32, Int32) -> Class
+
+compile-time type of one element:
+  (Bool | Char | Float64 | Int32 | Int32.class | Proc(Int32, Int32) | Range(Int32, Int32) | String | Symbol | Nil)
+
+=== Part C: value types vs reference types ===
+sizeof(Int32)             = 4 bytes (no object header)
+Int32 < Value (inline)?   true
+Int32 < Reference (heap)? false
+String < Reference?       true
+
+=== Part D: 'if' is syntax, nil is a real but restricted object ===
+then-branch
+nil.nil?   = true
+nil.class  = Nil
+nil.foo    -> compile-time error, never reaches runtime
+
+=================================================
+crystal program 2 output:
+
+=== Part 1: own each / map / inject / find_first ===
+1 2 3 4 5 
+my_map (x * x)      = [1, 4, 9, 16, 25]
+my_inject (sum)     = 15
+my_find_first (> 3) = 4
+my_find_first (>99) = nil
+type of result      = (Int32 | Nil)
+
+=== Part 2: closures keep private state ===
+counter_a (3 calls) = 4 on the 4th call
+counter_b (1 call)  = 2 on the 2nd call
+shared pair: inc twice, read = 2
+counter_a.class     = Proc(Int32)
+
+=== Part 3: early return ===
+returned early at 2
+reached after proc.call: return only left the proc
+
+=== Part 4: custom control structure ===
+my_times iteration 1
+my_times iteration 2
+my_times iteration 3
+
+Proc literal class  = Proc(Int32, Int32)
+Proc arity          = 1
+
+=========================================================
+crystal program 3 output:
+
+=== Part 1: polymorphic areas (all inputs valid) ===
+Circle area=3.14
+Rect area=6.0
+Triangle area=6.0
+
+=== Part 2: duck typing, checked at compile time ===
+Circle -> area 3.14
+Tile -> area 4.0
+inferred type: Array(Circle | Tile)
+
+=== Part 3: a value that may be absent (Shape | Nil) ===
+circle: Circle area=3.14
+hexagon: no such shape (handled, not crashed)
+rect: Rect area=6.0
+
+find_shape("hexagon").try &.area = nil
+type of that expression         = (Float64 | Nil)
+
+=== Part 4: union types and 'case ... in' ===
+42 is an Int32
+"forty-two" is a String
+4.2 is a Float64
+
+======================================================
+
+COMPILE ERROR OUTPUTS
+
+======================================================
+
+e1_ghost.cr
+
+======================================================
+
+In e1_ghost.cr:18:26
+
+ 18 | things.each { |t| puts t.area } # <- error: Ghost has no method 'area'
+                               ^---
+Error: undefined method 'area' for Ghost (compile-time type is (Circle | Ghost))
+
+=====================================================
+
+e2_nil.cr
+
+======================================================
+
+In e2_nil.cr:20:12
+
+ 20 | puts shape.area # <- error: Nil has no method 'area'
+
+ =====================================================
+
+e3_wrong_type.cr
+
+======================================================
+
+In e3_wrong_type.cr:16:18
+
+ 16 | bad = Circle.new("ten") # <- error: expected Float64, not String
+
+ =====================================================
+
+e4_missing_abstract
+
+======================================================
+
+In e4_missing_abstract.cr:9:1
+
+ 9 | class Hexagon < Shape
+     ^
+Error: abstract `def Shape#area()` must be implemented by Hexagon
