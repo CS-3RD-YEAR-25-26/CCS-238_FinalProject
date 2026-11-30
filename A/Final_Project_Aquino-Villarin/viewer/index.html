@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Prolog vs. Elixir — CCS 238</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Outfit:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap"
+    rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+
+<body>
+  <div class="app-shell">
+    <!-- Left Navigation Sidebar -->
+    <aside class="sidebar" aria-label="Primary navigation">
+      <div class="brand">
+        <span class="brand-bars" aria-hidden="true">
+          <span class="bar bar-teal"></span>
+          <span class="bar bar-coral"></span>
+          <span class="bar bar-purple"></span>
+        </span>
+        <span class="brand-name">CCS 238</span>
+      </div>
+
+      <!-- Dynamically populated from inputs/ subfolders -->
+      <nav class="nav-list" id="navList" aria-label="Problems"></nav>
+
+      <!-- Live runtime status & discovered versions -->
+      <div class="lang-legend" id="langLegend" aria-label="Languages">
+        <div class="legend-item">
+          <span class="dot dot-purple"></span>
+          <span>Prolog</span>
+          <span class="legend-ver" id="prologVersion">—</span>
+        </div>
+        <div class="legend-item">
+          <span class="dot dot-teal"></span>
+          <span>Elixir</span>
+          <span class="legend-ver" id="elixirVersion">—</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main White Stage -->
+    <main class="main-stage">
+      <header class="stage-header">
+        <div class="header-titles">
+          <h1 class="page-title">Prolog vs. Elixir</h1>
+          <p class="page-subtitle">Aquino · Villarin</p>
+        </div>
+
+        <div class="header-actions" id="stageActions">
+          <button class="icon-btn" id="refreshBtn" type="button" title="Rescan inputs/ and solvers"
+            aria-label="Rescan project folders">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+              stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+              <path d="M21 3v6h-6" />
+            </svg>
+          </button>
+          <button class="icon-btn" id="resetBtn" type="button" title="Reset view" aria-label="Reset view">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+              stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+              <path d="M3 3v5h5" />
+            </svg>
+          </button>
+          <button class="primary-btn" id="runBtn" type="button">
+            <span class="btn-spinner is-hidden" id="runSpinner" aria-hidden="true"></span>
+            <span class="btn-label" id="runBtnLabel">Solve</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Shown only if opened directly via file:// without the local server -->
+      <div class="offline-banner is-hidden" id="offlineBanner" role="alert">
+        <div class="offline-title">Live local server not reachable</div>
+        <div class="offline-body">
+          Start the dynamic server from the project root and open <code>http://127.0.0.1:3000</code>:
+          <pre>node viewer/server.js</pre>
+        </div>
+      </div>
+
+      <!-- Dynamically generated problem cards -->
+      <section class="problem-cards" id="problemCards" aria-label="Problem selector"></section>
+
+      <!-- Dynamic Problem Workspace -->
+      <section class="workspace" id="workspace">
+        <!-- 1. Sudoku View -->
+        <div class="sudoku-view is-hidden" id="sudokuView">
+          <!-- Left: Interactive Board Column -->
+          <div class="board-column">
+            <div class="section-bar">
+              <div class="section-heading-group">
+                <h2 class="section-title" id="caseTitle">Loading…</h2>
+                <span class="case-pill" id="caseTag">—</span>
+              </div>
+
+              <div class="segmented-control" role="tablist" aria-label="View mode">
+                <span class="segment-thumb" id="segmentThumb" aria-hidden="true"></span>
+                <button class="segment-btn is-active" data-mode="prolog" role="tab" aria-selected="true"
+                  type="button">Prolog</button>
+                <button class="segment-btn" data-mode="elixir" role="tab" aria-selected="false"
+                  type="button">Elixir</button>
+                <button class="segment-btn" data-mode="split" role="tab" aria-selected="false"
+                  type="button">Split</button>
+              </div>
+            </div>
+
+            <!-- Single Interactive Board -->
+            <div class="board-frame" id="singleBoardFrame">
+              <div class="sudoku-grid" id="mainGrid" role="grid" aria-label="9 by 9 Sudoku board"></div>
+            </div>
+
+            <!-- Split Side-by-Side Boards -->
+            <div class="split-boards is-hidden" id="splitBoardFrame">
+              <div class="split-card">
+                <div class="split-label">
+                  <span class="dot dot-purple"></span>
+                  <span>Prolog</span>
+                </div>
+                <div class="sudoku-grid is-compact" id="prologSplitGrid" role="grid" aria-label="Prolog Sudoku board">
+                </div>
+              </div>
+              <div class="split-card">
+                <div class="split-label">
+                  <span class="dot dot-teal"></span>
+                  <span>Elixir</span>
+                </div>
+                <div class="sudoku-grid is-compact" id="elixirSplitGrid" role="grid" aria-label="Elixir Sudoku board">
+                </div>
+              </div>
+            </div>
+
+            <!-- Contextual footer controls -->
+            <div class="board-footer" id="boardFooter">
+              <div class="solution-switcher is-hidden" id="solutionSwitcher"></div>
+              <button class="text-action is-hidden" id="clearCustomBtn" type="button">Clear</button>
+              <span class="board-hint" id="boardHint"></span>
+            </div>
+          </div>
+
+          <!-- Right: Live Statistics & Comparison Column -->
+          <div class="stats-column">
+            <div class="section-bar">
+              <h2 class="section-title">Statistics</h2>
+            </div>
+
+            <div class="stat-tiles">
+              <div class="stat-tile">
+                <div class="stat-value" id="statProlog">—</div>
+                <div class="stat-label">Prolog</div>
+              </div>
+              <div class="stat-tile">
+                <div class="stat-value" id="statElixir">—</div>
+                <div class="stat-label">Elixir</div>
+              </div>
+              <div class="stat-tile stat-tile-accent">
+                <div class="stat-value" id="statDelta">—</div>
+                <div class="stat-label" id="statDeltaLabel">Status</div>
+              </div>
+            </div>
+
+            <div class="compare-cards">
+              <article class="compare-card accent-purple" id="prologCard">
+                <div class="compare-head">
+                  <div class="compare-name">
+                    <span>Prolog</span>
+                    <span class="compare-algo" id="prologAlgo">CLP(FD)</span>
+                  </div>
+                  <span class="status-badge" id="prologStatus">Ready</span>
+                </div>
+                <div class="compare-output" id="prologOutput">Click Solve to execute live</div>
+                <div class="speed-track">
+                  <div class="speed-fill speed-purple" id="prologBar" style="width: 0%"></div>
+                </div>
+              </article>
+
+              <article class="compare-card accent-teal" id="elixirCard">
+                <div class="compare-head">
+                  <div class="compare-name">
+                    <span>Elixir</span>
+                    <span class="compare-algo" id="elixirAlgo">MRV + CP</span>
+                  </div>
+                  <span class="status-badge" id="elixirStatus">Ready</span>
+                </div>
+                <div class="compare-output" id="elixirOutput">Click Solve to execute live</div>
+                <div class="speed-track">
+                  <div class="speed-fill speed-teal" id="elixirBar" style="width: 0%"></div>
+                </div>
+              </article>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. Grammar Live Workspace -->
+        <div class="grammar-view is-hidden" id="grammarView">
+          <div class="grammar-main">
+            <div class="section-bar">
+              <div class="section-heading-group">
+                <h2 class="section-title" id="grammarCaseTitle">Sentences</h2>
+                <span class="case-pill" id="grammarCaseTag">—</span>
+              </div>
+
+              <div class="grammar-controls">
+                <div class="segmented-control is-binary" id="grammarLangControl" role="tablist"
+                  aria-label="Grammar engine">
+                  <span class="segment-thumb" id="grammarLangThumb" aria-hidden="true"></span>
+                  <button class="segment-btn is-active" data-grammar-lang="prolog" role="tab" aria-selected="true"
+                    type="button">Prolog</button>
+                  <button class="segment-btn" data-grammar-lang="elixir" role="tab" aria-selected="false"
+                    type="button">Elixir</button>
+                </div>
+
+                <div class="grammar-filters" id="grammarFilters" role="tablist" aria-label="Filter sentences">
+                  <button class="mini-pill is-active" data-filter="all" type="button">All</button>
+                  <button class="mini-pill" data-filter="valid" type="button">Valid</button>
+                  <button class="mini-pill" data-filter="invalid" type="button">Invalid</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Custom sentence live checker input -->
+            <div class="grammar-custom-box is-hidden" id="grammarCustomBox">
+              <div class="grammar-input-row">
+                <input type="text" id="grammarSentenceInput" class="grammar-input"
+                  placeholder="Type a sentence (e.g. the happy cat sleeps in the park)" autocomplete="off" />
+                <button class="text-action" id="clearGrammarBtn" type="button">Clear</button>
+              </div>
+              <div class="lexicon-bar" id="lexiconBar"></div>
+            </div>
+
+            <!-- Sentences output list -->
+            <div class="grammar-list-card" id="grammarListCard">
+              <div class="grammar-list" id="grammarList"></div>
+            </div>
+
+            <!-- Visual Parse Tree / Rejection Inspector -->
+            <div class="parse-inspector" id="parseInspector">
+              <div class="inspector-head">
+                <span class="inspector-label" id="inspectorLabel">Parse Tree</span>
+                <span class="status-badge" id="inspectorBadge">—</span>
+              </div>
+              <div class="parse-tree-stage" id="parseTreeStage"></div>
+              <div class="parse-raw-term" id="parseRawTerm"></div>
+            </div>
+          </div>
+
+          <div class="stats-column">
+            <div class="section-bar">
+              <h2 class="section-title">Statistics</h2>
+            </div>
+
+            <div class="stat-tiles">
+              <div class="stat-tile">
+                <div class="stat-value" id="gStatProlog">—</div>
+                <div class="stat-label">Prolog</div>
+              </div>
+              <div class="stat-tile">
+                <div class="stat-value" id="gStatElixir">—</div>
+                <div class="stat-label">Elixir</div>
+              </div>
+              <div class="stat-tile">
+                <div class="stat-value" id="gStatValid">—</div>
+                <div class="stat-label" id="gStatValidLabel">Valid</div>
+              </div>
+            </div>
+
+            <div class="compare-cards">
+              <article class="compare-card accent-purple">
+                <div class="compare-head">
+                  <div class="compare-name">
+                    <span>Prolog</span>
+                    <span class="compare-algo" id="gPrologAlgo">DCG</span>
+                  </div>
+                  <span class="status-badge" id="gPrologStatus">Ready</span>
+                </div>
+                <div class="compare-output" id="gPrologOutput">—</div>
+                <div class="speed-track">
+                  <div class="speed-fill speed-purple" id="gPrologBar" style="width: 0%"></div>
+                </div>
+              </article>
+
+              <article class="compare-card accent-teal">
+                <div class="compare-head">
+                  <div class="compare-name">
+                    <span>Elixir</span>
+                    <span class="compare-algo" id="gElixirAlgo">CPS Parser</span>
+                  </div>
+                  <span class="status-badge" id="gElixirStatus">Ready</span>
+                </div>
+                <div class="compare-output" id="gElixirOutput">—</div>
+                <div class="speed-track">
+                  <div class="speed-fill speed-teal" id="gElixirBar" style="width: 0%"></div>
+                </div>
+              </article>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. Mystery Live Workspace -->
+        <div class="mystery-view is-hidden" id="mysteryView">
+          <div class="mystery-main">
+            <div class="section-bar">
+              <div class="section-heading-group">
+                <h2 class="section-title" id="mysteryCaseTitle">Mystery</h2>
+                <span class="case-pill" id="mysteryCaseTag">—</span>
+              </div>
+
+              <div class="segmented-control is-binary" id="mysteryLangControl" role="tablist"
+                aria-label="Mystery engine">
+                <span class="segment-thumb" id="mysteryLangThumb" aria-hidden="true"></span>
+                <button class="segment-btn is-active" data-mystery-lang="prolog" role="tab" aria-selected="true"
+                  type="button">Prolog</button>
+                <button class="segment-btn" data-mystery-lang="elixir" role="tab" aria-selected="false"
+                  type="button">Elixir</button>
+              </div>
+            </div>
+
+            <!-- Custom Mystery Case Editor -->
+            <div class="mystery-custom-box is-hidden" id="mysteryCustomBox">
+              <div class="mystery-presets-row">
+                <span class="lexicon-label">Presets</span>
+                <div class="mystery-presets" id="mysteryPresets">
+                  <button class="mini-pill" data-mystery-preset="solved" type="button">Solved</button>
+                  <button class="mini-pill" data-mystery-preset="partial" type="button">Partial</button>
+                  <button class="mini-pill" data-mystery-preset="ambiguous" type="button">Ambiguous</button>
+                  <button class="mini-pill" data-mystery-preset="contradiction" type="button">No Solution</button>
+                  <button class="mini-pill" data-mystery-preset="error" type="button">Error</button>
+                </div>
+                <button class="text-action" id="clearMysteryBtn" type="button">Clear</button>
+              </div>
+              <textarea id="mysteryCaseInput" class="mystery-textarea" rows="8" spellcheck="false"
+                placeholder="suspects: ...&#10;weapons: ...&#10;rooms: ...&#10;&#10;same item1 item2&#10;not item1 item3&#10;&#10;culprit: item1"></textarea>
+            </div>
+
+            <!-- Verdict & Deduction Table -->
+            <div class="mystery-card" id="mysteryVerdictCard">
+              <div class="inspector-head">
+                <span class="inspector-label" id="mysteryVerdictTitle">Deduction Verdict</span>
+                <span class="status-badge" id="mysteryVerdictBadge">Ready</span>
+              </div>
+              <div class="mystery-verdict-banner" id="mysteryCulpritBanner">
+                Click Solve to deduce the culprit live with Prolog &amp; Elixir.
+              </div>
+              <div class="mystery-table-wrap is-hidden" id="mysteryTableWrap">
+                <table class="mystery-table" aria-label="Suspect assignments">
+                  <thead>
+                    <tr>
+                      <th>Suspect</th>
+                      <th>Weapon</th>
+                      <th>Room</th>
+                    </tr>
+                  </thead>
+                  <tbody id="mysteryTableBody"></tbody>
+                </table>
+              </div>
+              <div class="parse-raw-term is-hidden" id="mysteryRawLine"></div>
+            </div>
+
+            <!-- Case Entities & Clues -->
+            <div class="mystery-card" id="mysteryCluesCard">
+              <div class="inspector-head">
+                <span class="inspector-label">Case Entities &amp; Clues</span>
+                <span class="case-pill" id="mysteryTargetPill">—</span>
+              </div>
+              <div class="mystery-entities" id="mysteryEntities"></div>
+              <div class="mystery-clues-list" id="mysteryCluesList"></div>
+            </div>
+          </div>
+
+          <div class="stats-column">
+            <div class="section-bar">
+              <h2 class="section-title">Statistics</h2>
+            </div>
+
+            <div class="stat-tiles">
+              <div class="stat-tile">
+                <div class="stat-value" id="myStatProlog">—</div>
+                <div class="stat-label">Prolog</div>
+              </div>
+              <div class="stat-tile">
+                <div class="stat-value" id="myStatElixir">—</div>
+                <div class="stat-label">Elixir</div>
+              </div>
+              <div class="stat-tile">
+                <div class="stat-value" id="myStatParity">—</div>
+                <div class="stat-label" id="myStatParityLabel">Status</div>
+              </div>
+            </div>
+
+            <div class="compare-cards">
+              <article class="compare-card accent-purple">
+                <div class="compare-head">
+                  <div class="compare-name">
+                    <span>Prolog</span>
+                    <span class="compare-algo" id="myPrologAlgo">Generate &amp; Test</span>
+                  </div>
+                  <span class="status-badge" id="myPrologStatus">Ready</span>
+                </div>
+                <div class="compare-output" id="myPrologOutput">—</div>
+                <div class="speed-track">
+                  <div class="speed-fill speed-purple" id="myPrologBar" style="width: 0%"></div>
+                </div>
+              </article>
+
+              <article class="compare-card accent-teal">
+                <div class="compare-head">
+                  <div class="compare-name">
+                    <span>Elixir</span>
+                    <span class="compare-algo" id="myElixirAlgo">Lazy Stream</span>
+                  </div>
+                  <span class="status-badge" id="myElixirStatus">Ready</span>
+                </div>
+                <div class="compare-output" id="myElixirOutput">—</div>
+                <div class="speed-track">
+                  <div class="speed-fill speed-teal" id="myElixirBar" style="width: 0%"></div>
+                </div>
+              </article>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. Generic Dynamic Workspace (for any newly added problem folder) -->
+        <div class="generic-view is-hidden" id="genericView">
+          <div class="generic-main">
+            <div class="section-bar">
+              <div class="section-heading-group">
+                <h2 class="section-title" id="genericTitle">Mystery</h2>
+                <span class="case-pill" id="genericTag">—</span>
+              </div>
+            </div>
+
+            <div class="generic-card" id="genericFileCard">
+              <div class="generic-card-head">
+                <span class="inspector-label" id="genericInputLabel">Input File</span>
+                <span class="case-pill" id="genericInputSize">0 B</span>
+              </div>
+              <pre class="code-preview" id="genericInputPreview"></pre>
+            </div>
+
+            <div class="generic-status-grid" id="genericStatusGrid"></div>
+
+            <div class="generic-outputs is-hidden" id="genericOutputs">
+              <div class="generic-card">
+                <div class="generic-card-head">
+                  <span class="inspector-label"><span class="dot dot-purple"></span> Prolog Output</span>
+                  <span class="status-badge" id="genPrologOutBadge">—</span>
+                </div>
+                <pre class="code-preview" id="genPrologStdout"></pre>
+              </div>
+              <div class="generic-card">
+                <div class="generic-card-head">
+                  <span class="inspector-label"><span class="dot dot-teal"></span> Elixir Output</span>
+                  <span class="status-badge" id="genElixirOutBadge">—</span>
+                </div>
+                <pre class="code-preview" id="genElixirStdout"></pre>
+              </div>
+            </div>
+          </div>
+
+          <div class="stats-column">
+            <div class="section-bar">
+              <h2 class="section-title">Statistics</h2>
+            </div>
+
+            <div class="stat-tiles">
+              <div class="stat-tile">
+                <div class="stat-value" id="mStatProlog">—</div>
+                <div class="stat-label" id="mStatPrologLabel">Prolog</div>
+              </div>
+              <div class="stat-tile">
+                <div class="stat-value" id="mStatElixir">—</div>
+                <div class="stat-label" id="mStatElixirLabel">Elixir</div>
+              </div>
+              <div class="stat-tile">
+                <div class="stat-value" id="mStatStatus">—</div>
+                <div class="stat-label" id="mStatStatusLabel">Status</div>
+              </div>
+            </div>
+
+            <div class="compare-cards">
+              <article class="compare-card accent-purple">
+                <div class="compare-head">
+                  <div class="compare-name">
+                    <span>Prolog</span>
+                    <span class="compare-algo" id="mPrologAlgo">Logic KB</span>
+                  </div>
+                  <span class="status-badge" id="mPrologStatus">Pending</span>
+                </div>
+                <div class="compare-output" id="mPrologOutput">—</div>
+                <div class="speed-track">
+                  <div class="speed-fill speed-purple" id="mPrologBar" style="width: 0%"></div>
+                </div>
+              </article>
+
+              <article class="compare-card accent-teal">
+                <div class="compare-head">
+                  <div class="compare-name">
+                    <span>Elixir</span>
+                    <span class="compare-algo" id="mElixirAlgo">Functional</span>
+                  </div>
+                  <span class="status-badge" id="mElixirStatus">Pending</span>
+                </div>
+                <div class="compare-output" id="mElixirOutput">—</div>
+                <div class="speed-track">
+                  <div class="speed-fill speed-teal" id="mElixirBar" style="width: 0%"></div>
+                </div>
+              </article>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Right Warm Cream Panel (Dynamically populated from inputs/<problem>/) -->
+    <aside class="right-panel" aria-label="Test cases">
+      <div class="panel-header">
+        <h2 class="panel-title" id="panelTitle">Test Cases</h2>
+        <span class="panel-count" id="panelCount">0</span>
+      </div>
+
+      <div class="case-groups" id="caseGroups"></div>
+
+      <div class="panel-empty is-hidden" id="panelEmpty">
+        <span>No .txt files found</span>
+      </div>
+
+      <div class="panel-footer" id="panelFooter">
+        <span class="panel-folder" id="panelFolder">inputs/</span>
+        <span class="panel-sync" id="panelSync">Live</span>
+      </div>
+    </aside>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+
+</html>
