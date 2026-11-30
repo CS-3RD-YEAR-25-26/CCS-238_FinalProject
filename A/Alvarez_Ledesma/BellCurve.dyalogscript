@@ -1,0 +1,56 @@
+
+:Namespace BellCurve
+
+    ⍝ --- Configuration ---
+    targetMean ← 85
+    targetSD ← 10
+    minGrade ← 0
+    maxGrade ← 100
+
+    ⍝ --- Sample Student Grades ---
+    grades ← 65 72 78 80 82 85 88 90 95 98
+
+    ⍝ --- Mean Calculation ---
+    Mean ← { (+/⍵) ÷ ⍴⍵ }
+
+    ⍝ --- Standard Deviation Calculation ---
+    SD ← {
+        m ← Mean ⍵
+        (((+/((⍵ - m) × (⍵ - m))) ÷ ⍴⍵) * 0.5)
+    }
+
+    ⍝ --- Bell-Curve Normalization Algorithm ---
+    ∇ normalized ← Normalize inputGrades; mean; sd; zScores; adjusted
+
+        mean ← Mean inputGrades
+        sd ← SD inputGrades
+
+        :If sd = 0
+            normalized ← inputGrades
+            :Return
+        :EndIf
+
+        zScores ← (inputGrades - mean) ÷ sd
+
+        adjusted ← targetMean + targetSD × zScores
+
+        ⍝ Limit grades to the configured range
+        normalized ← minGrade ⌈ maxGrade ⌊ adjusted
+
+    ∇
+
+    ⍝ --- Compute & Output ---
+    result ← Normalize grades
+
+    ⎕ ← 'BELL-CURVE NORMALIZATION & GRADE HANDLER'
+    ⎕ ← '---------------------------------------'
+    ⎕ ← 'Original Grades:       ', ⍕ grades
+    ⎕ ← 'Class Mean:            ', ⍕ Mean grades
+    ⎕ ← 'Class Standard Dev.:   ', ⍕ SD grades
+    ⎕ ← 'Target Mean:           ', ⍕ targetMean
+    ⎕ ← 'Target Standard Dev.:  ', ⍕ targetSD
+    ⎕ ← '---------------------------------------'
+    ⎕ ← 'Normalized Grades:'
+    ⎕ ← result
+
+:EndNamespace
