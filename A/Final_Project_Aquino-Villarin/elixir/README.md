@@ -65,7 +65,7 @@ length(solutions)
 - **Data Types & Specs:** Strong dynamic typing, atoms, structs (`defstruct` / `@enforce_keys`), maps, tagged tuples (`{:ok, _}` / `{:error, _}`), `@type` & `@spec`.
 - **Control & Functional Programming:** Pattern-matched multi-clause functions with guards (`when`), `case`, `with` pipelines, tail recursion, `Enum.reduce_while/3`, pure immutable domain threading.
 - **Exception Handling:** Idiomatic `{:ok, _} | {:error, _}` pipelines alongside `defexception` + `try/rescue` (`solve!/1`).
-- **Concurrency:** Lightweight BEAM processes via `Task.async_stream/3` solving multiple puzzles concurrently (easy + hard + unsolvable batch in 37.79 ms).
+- **Concurrency:** Lightweight BEAM processes via `Task.async_stream/3` solving multiple puzzles concurrently (the easy + hard + unsolvable batch took about 38 ms in the captured run; timings vary by machine).
 
 ### Verified Output
 

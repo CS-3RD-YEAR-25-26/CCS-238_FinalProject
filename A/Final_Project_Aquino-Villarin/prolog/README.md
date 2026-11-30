@@ -54,7 +54,7 @@ Example queries at the `?-` prompt:
 ?- load_puzzle_file('unsolvable.txt', P), solve_sudoku_safe(P, Result).
 
 % Find up to 3 distinct solutions
-?- load_puzzle_file('multiple.txt', P), find_solutions(P, 3, Sols), length(Sols, Count).
+?- load_puzzle_file('multiple.txt', P), find_solutions(P, 3, ok(Sols)), length(Sols, Count).
 ```
 
 ### Exported Predicates (`module(sudoku)`)
@@ -66,7 +66,7 @@ Example queries at the `?-` prompt:
 | `validate_board/1` | Validates 9×9 dimensions, value ranges (`0..9`), and absence of duplicate row/column/box clues. |
 | `solve_sudoku/2` | Declaratively constrains and solves a 9×9 puzzle using CLP(FD) with `labeling([ff], Vars)`. |
 | `solve_sudoku_safe/2` | Wraps validation and solving with ISO `catch/3` to return `ok(Sol)` or `error(Reason)`. |
-| `find_solutions/3` | Finds up to `Max` distinct solutions using `findall/3` and `limit/2`. |
+| `find_solutions/3` | Finds up to `Max` distinct solutions using `findall/3` and `limit/2`; returns `ok(Solutions)` or `error(Reason)`. |
 | `verify_solution/1` | Confirms a completed 9×9 grid satisfies all row, column, and 3×3 block constraints. |
 | `print_board/1` | Pretty-prints a 9×9 Sudoku board with 3×3 box dividers. |
 
@@ -197,6 +197,8 @@ rooms: cict_lab, boarding_house, library
 
 same database_reset cict_lab
 not tester cict_lab
+same frontend_dev npm_update
+not frontend_dev library
 
 culprit: database_reset
 ```
