@@ -1,0 +1,8 @@
+:Namespace ComparativeAnalysis2
+
+    M ← 2 3 ⍴ ⍳6
+
+    ⎕←M
+    ⎕←⍴M
+
+:EndNamespace

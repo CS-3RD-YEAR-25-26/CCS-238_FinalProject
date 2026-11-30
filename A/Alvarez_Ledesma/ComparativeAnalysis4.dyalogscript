@@ -1,0 +1,17 @@
+:Namespace ComparativeAnalysis4
+
+    ∇ r←a SafeDivide b
+        :Trap 0
+            :If b=0
+                ⎕SIGNAL 11
+            :EndIf
+            r←a÷b
+        :Else
+            r←'Error caught'
+        :EndTrap
+    ∇
+
+    ⎕←10 SafeDivide 2
+    ⎕←10 SafeDivide 0
+
+:EndNamespace
