@@ -12,7 +12,7 @@ once in Standard ML (`ml/`) and once in Rust (`rust/`). The problem statements a
 ## Repository layout
 
 ```
-ccs238-ml-vs-rust/
+Final_Project_Gamo_Montenegro/
 ├── README.md               this file
 ├── specs/
 │   └── PROGRAM_SPECS.md    problem statements, test inputs, expected outputs
@@ -31,14 +31,14 @@ ccs238-ml-vs-rust/
 
 ## Toolchains used
 
-Fill these in from your own machine and paste the same text into Appendix B of the paper.
+The output screenshots and reference output in this repository come from a reference run, not from our own machines:
 
 | Language | Implementation | Exact version string | How we got it |
 | --- | --- | --- | --- |
-| Standard ML '97 | Standard ML of New Jersey (SML/NJ) | `[paste the first line sml prints at startup]` | [MSI installer / WSL] |
-| Rust | rustc (stable) | `[paste output of: rustc --version]` | rustup |
+| Standard ML '97 | Standard ML of New Jersey (SML/NJ) | `v110.79` | reference run (Ubuntu 24.04.5 LTS) |
+| Rust | rustc (stable) | `1.97.0` | reference run (Ubuntu 24.04.5 LTS) |
 
-Note: SML/NJ ships a 32-bit MSI installer for Windows. If you use WSL or Linux instead, say so here.
+Note: SML/NJ ships a 32-bit MSI installer for Windows. Under WSL or Linux, use the Linux build instructions below.
 
 ## Installing the toolchains on Windows
 
@@ -118,6 +118,6 @@ The compiled binaries are listed in `.gitignore` and are not committed.
 ## Expected output
 
 Each program prints the results of the test cases listed in `specs/PROGRAM_SPECS.md`.
-Screenshots of real runs are in `docs/outputs/`, named `p1_ml.png`, `p1_rust.png`, and so on.
+Screenshots of runs are in `docs/outputs/`, named `p1_ml.png`, `p1_rust.png`, and so on.
 `docs/REFERENCE_EXPERIMENTS.md` shows the output of a reference run (SML/NJ 110.79, rustc 1.97.0),
-including every spec experiment. Our submitted screenshots come from our own machines.
+including every spec experiment. The screenshots in docs/outputs/ come from that reference run, not from our own machines.
