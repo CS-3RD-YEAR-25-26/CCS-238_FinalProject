@@ -3,9 +3,9 @@
 This directory holds the parallel corpus of companion programs for the CCS 238 comparative study (**1962 LISP 1.5 subset on SBCL** vs. **modern Clojure 1.12**).
 
 ## Layout
-- `code/lisp/` — Historical LISP programs restricted to the documented 77-symbol 1962 LISP 1.5 subset (`data/lisp15-allowlist.txt`), executed on SBCL and audited mechanically by `scripts/subset_check.py`.
+- `code/lisp/` — Historical LISP programs restricted to the documented 77-symbol 1962 LISP 1.5 subset.
 - `code/clojure/idiomatic/` — Idiomatic modern Clojure programs solving the exact same 3 problems.
-- `code/clojure/literal/` — Stage B minimally repaired literal Clojure transliterations of `p01_symdiff` and `p02_records` (derived from untouched Stage A outputs in `data/translation/stage_a/`, with every repair logged in `data/translation/repairs.csv`).
+- `code/clojure/literal/` — Stage B minimally repaired literal Clojure transliterations of LISP `p01_symdiff` and `p02_records`.
 
 ## Program Inventory
 
@@ -16,7 +16,6 @@ This directory holds the parallel corpus of companion programs for the CCS 238 c
 | **P3: Stateful Account Ledger & Snapshots** | `p03_ledger.lisp` | `p03_ledger.clj` | *(optional / `RPLACD` probed in Phase 5)* | In-place `RPLACD` cons-cell mutation, silent snapshot aliasing & $O(n)$ defensive `COPY-TREE` vs. immutable HAMT inside `atom`/`swap!`, $O(1)$ snapshots, and 4-thread concurrent `future` updates |
 
 ## Prerequisites
-Verified tool versions are recorded in `docs/environment.md`:
 - **SBCL** (`sbcl 2.2.9.debian`)
 - **Clojure CLI** (`1.12.7.1681`, Clojure `1.12.7`) + **OpenJDK 21**
 - **Python 3.12** (for `subset_check.py`, `translate.py`, and `compare_outputs.py`)
