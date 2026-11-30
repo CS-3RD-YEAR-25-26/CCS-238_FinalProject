@@ -1,6 +1,6 @@
 ;; code/lisp/p02_records.lisp
 ;; Problem 2: Record Processing Pipeline (MAPLIST + PROG/GO/SETQ Imperative Loop)
-;; Dialect: 1962 LISP 1.5 subset executed on SBCL (checked by subset_check.py).
+;; Dialect: 1962 LISP 1.5 subset executed on SBCL.
 ;; Documented SBCL departures: DEFUN (D2), FUNCALL/MAPLIST arg order (D4),
 ;; symbolic +, <, 1+, TRUNCATE (D5), and ; comments (D6).
 

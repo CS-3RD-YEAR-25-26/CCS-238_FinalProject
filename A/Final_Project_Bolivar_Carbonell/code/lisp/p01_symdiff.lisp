@@ -1,6 +1,6 @@
 ;; code/lisp/p01_symdiff.lisp
 ;; Problem 1: Symbolic Differentiator, Simplifier, and Environment Evaluator
-;; Dialect: 1962 LISP 1.5 subset executed on SBCL (checked by subset_check.py).
+;; Dialect: 1962 LISP 1.5 subset executed on SBCL.
 ;; Documented SBCL host departures used here: DEFUN (D2, replaces DEFINE/LABEL),
 ;; symbolic arithmetic +, *, = (D5, replaces PLUS/TIMES/EQUAL), and ; comments
 ;; (D6, IBM 7090 BCD had no inline comments). No strings, no 'x shorthand, no

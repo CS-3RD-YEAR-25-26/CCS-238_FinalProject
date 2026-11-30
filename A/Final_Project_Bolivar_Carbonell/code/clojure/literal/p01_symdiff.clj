@@ -1,7 +1,6 @@
 ;; code/clojure/literal/p01_symdiff.clj
 ;; Stage B minimally repaired literal transliteration of code/lisp/p01_symdiff.lisp
-;; Derived from data/translation/stage_a/p01_symdiff.clj with ONLY minimal repairs
-;; logged in data/translation/repairs.csv (R01-R06). Preserves LISP 1.5 structure
+;; Preserves LISP 1.5 structure
 ;; (alists, immediately invoked `fn` instead of `let`, uppercase names, explicit
 ;; `(quote ...)`) so AST distance to both LISP 1.5 and idiomatic Clojure is valid.
 

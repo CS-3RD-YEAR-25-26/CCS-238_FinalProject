@@ -1,6 +1,6 @@
 ;; code/lisp/p03_ledger.lisp
 ;; Problem 3: Stateful Account Ledger, Snapshot Aliasing, and Defensive COPY
-;; Dialect: 1962 LISP 1.5 subset executed on SBCL (checked by subset_check.py).
+;; Dialect: 1962 LISP 1.5 subset executed on SBCL.
 ;; Demonstrates 1962 in-place cons-cell mutation (`RPLACD`, Manual pp. 41, 58),
 ;; the silent snapshot-aliasing bug caused by shared mutable cells, and O(n)
 ;; defensive deep cloning (`COPY-TREE`, departure for LISP 1.5 `COPY`, p. 62).

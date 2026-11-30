@@ -1,7 +1,6 @@
 ;; code/clojure/literal/p02_records.clj
 ;; Stage B minimally repaired literal transliteration of code/lisp/p02_records.lisp
-;; Derived from data/translation/stage_a/p02_records.clj with ONLY minimal repairs
-;; logged in data/translation/repairs.csv (R07-R13). Preserves LISP 1.5 structure
+;; Preserves LISP 1.5 structure
 ;; (alist records, MAPLIST tail-sublist iteration, immediately invoked `fn`).
 
 ;; [Repair R09: DATA_MODEL] Minimal alist lookup helper replacing LISP 1.5 ASSOC
