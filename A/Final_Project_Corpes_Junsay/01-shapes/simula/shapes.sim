@@ -1,0 +1,49 @@
+begin
+   ! Base class demonstrating Simula 67 prefixing and opt-in virtual dispatch;
+   class Shape(nm); text nm;
+      ! GNU Cim requires the full 1986 standard virtual procedure specification;
+      virtual: procedure area is real procedure area; begin end;
+   begin
+      ! Non-virtual procedures bind statically to the reference's static qualification;
+      procedure describe;
+      begin
+         outtext(nm); outtext(": area =");
+         outfix(area, 2, 8); outimage;
+      end;
+
+      procedure who; outtext("Shape.who");
+   end;
+
+   ! Prefixing: Circle concatenates its attributes and body onto Shape;
+   Shape class Circle(r); real r;
+   begin
+      ! Dynamically overrides the virtual area procedure declared in Shape;
+      real procedure area; area := 3.14159 * r * r;
+
+      ! Because who is not virtual in Shape, this redeclaration silently hides Shape.who;
+      procedure who; outtext("Circle.who");
+   end;
+
+   ! Prefixing with inner demonstrates outside-in control flow around the subclass body;
+   class Logged;
+   begin
+      outtext("enter ");
+      inner;
+      outtext("exit"); outimage;
+   end;
+
+   Logged class Job;
+   begin
+      outtext("working ");
+   end;
+
+   ref(Shape) sh;
+   ref(Logged) j;
+
+   ! Reference assignment uses :- whereas value assignment uses :=;
+   sh :- new Circle("c", 1.0);
+   sh.describe;      ! Calls Circle.area via virtual dispatch -> c: area =    3.14;
+   sh.who; outimage; ! Calls Shape.who via static qualification -> Shape.who;
+
+   j :- new Job;     ! Executes Logged up to inner, then Job, then remainder -> enter working exit;
+end;

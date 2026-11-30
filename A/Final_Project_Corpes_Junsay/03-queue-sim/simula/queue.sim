@@ -1,0 +1,62 @@
+! Prefixing the main block with Simulation activates Simula's discrete-event scheduler;
+Simulation begin
+   ref(Head) q;
+   ref(Process) srv;
+   ! Avoid naming this flag 'idle' because Process already defines a built-in idle procedure;
+   boolean srvfree;
+
+   procedure trace(ev, k); text ev; integer k;
+   begin
+      outtext("t="); outint(entier(time + 0.5), 2);
+      outtext(" "); outtext(ev); outtext(" "); outint(k, 1); outimage;
+   end;
+
+   ! Process subclass fuses customer identity with its active lifecycle;
+   Process class Customer(id); integer id;
+   begin
+      trace("arrive", id);
+      into(q);
+      if srvfree then activate srv after current;
+      ! Suspend process until reactivated by Server upon service completion;
+      passivate;
+   end;
+
+   Process class Server;
+   begin
+      ref(Customer) c;
+      while true do
+         if q.empty then
+         begin
+            srvfree := true;
+            passivate;
+            srvfree := false;
+         end
+         else
+         begin
+            ! Dynamic downcast using qua to recover Customer subtype from Simset queue;
+            c :- q.first qua Customer;
+            c.out;
+            trace("start", c.id);
+            ! Advance simulated clock by 4 units and yield control to the sequencing set;
+            hold(4);
+            trace("done", c.id);
+            activate c;
+         end;
+   end;
+
+   Process class Arrivals;
+   begin
+      integer i;
+      for i := 1 step 1 until 5 do
+      begin
+         hold(3);
+         activate new Customer(i);
+      end;
+   end;
+
+   q :- new Head;
+   srv :- new Server;
+   activate srv;
+   activate new Arrivals;
+   hold(30);
+end;
