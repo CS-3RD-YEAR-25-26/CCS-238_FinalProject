@@ -1,0 +1,11 @@
+suspects: frontend_dev, backend_dev, tester
+weapons: npm_update, merge_conflict, database_reset
+rooms: cict_lab, boarding_house, library
+
+same frontend_dev npm_update
+same npm_update boarding_house
+same backend_dev merge_conflict
+not backend_dev library
+not tester library
+
+culprit: database_reset

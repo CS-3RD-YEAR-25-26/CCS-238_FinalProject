@@ -1,0 +1,9 @@
+Timestamp : 2026-11-28 14:07:39 +08:00
+Language  : prolog
+Program   : sudoku
+Command   : swipl -q -s CCS-238_FinalProject\A\Final_Project_Aquino-Villarin\prolog\sudoku\sudoku.pl -g main -t halt
+ExitCode  : 0
+WallTimeMs: 467.76
+OutputFile: output/prolog/sudoku.txt
+Runtime   :
+SWI-Prolog version 11.0.1 for x64-win64

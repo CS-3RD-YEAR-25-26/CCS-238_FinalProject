@@ -1,0 +1,11 @@
+Timestamp : 2026-11-28 14:07:41 +08:00
+Language  : elixir
+Program   : sudoku
+Command   : elixir CCS-238_FinalProject\A\Final_Project_Aquino-Villarin\elixir\sudoku\sudoku.exs
+ExitCode  : 0
+WallTimeMs: 856.9
+OutputFile: output/elixir/sudoku.txt
+Runtime   :
+Erlang/OTP 29 [erts-17.1.2] [source] [64-bit] [smp:12:12] [ds:12:12:10] [async-threads:1] [jit:ns]
+
+Elixir 1.20.5 (compiled with Erlang/OTP 29)
