@@ -1,0 +1,5 @@
+:Namespace ComparativeAnalysis
+    r ← 3 × 2 + 4
+    ⎕ ← 'Output:    ', ⍕ r
+:EndNamespace
+

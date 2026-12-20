@@ -1,0 +1,8 @@
+:Namespace ComparativeAnalysis3
+
+    A ← 1 2 3
+    B ← 4 5
+
+    ⎕←A ∘.× B
+
+:EndNamespace
