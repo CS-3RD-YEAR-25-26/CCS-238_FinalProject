@@ -1,0 +1,26 @@
+begin
+   ! Demonstrates premature virtual dispatch before subclass initialization completes;
+   class Base;
+      virtual: procedure show is procedure show; begin end;
+   begin
+      ! Calling virtual show before inner executes Derived.show while Derived.x is still 0;
+      show;
+      inner;
+   end;
+
+   Base class Derived;
+   begin
+      integer x;
+      procedure show;
+      begin
+         outtext("x ="); outint(x, 2); outimage;
+      end;
+
+      ! Subclass body runs only when Base reaches inner;
+      x := 7;
+      show;
+   end;
+
+   ref(Base) b;
+   b :- new Derived; ! Prints x = 0 first, then x = 7;
+end;

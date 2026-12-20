@@ -1,0 +1,30 @@
+begin
+   ! Class instance acts simultaneously as a data record (cur) and a stackful coroutine;
+   class Fib;
+   begin
+      integer cur, a, b, t;
+      a := 0; b := 1;
+      while true do
+      begin
+         cur := a;
+         ! Suspend execution and return control to the creator/caller;
+         detach;
+         t := a + b; a := b; b := t;
+      end;
+   end;
+
+   ref(Fib) f;
+   integer i;
+
+   ! Instantiating Fib runs its body up to the first detach (so f.cur = 0);
+   f :- new Fib;
+
+   for i := 1 step 1 until 10 do
+   begin
+      ! Consumer reads state directly from public attribute f.cur;
+      outint(f.cur, 4);
+      ! Resume coroutine execution immediately after detach;
+      call(f);
+   end;
+   outimage;
+end;

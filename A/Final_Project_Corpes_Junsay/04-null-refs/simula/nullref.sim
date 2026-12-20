@@ -1,0 +1,15 @@
+begin
+   ! Avoid naming the parameter 'value' because 'value' is a Simula reserved keyword;
+   class Node(v); integer v;
+   begin
+      ref(Node) next;
+   end;
+
+   ! Reference variables default to none;
+   ref(Node) n;
+
+   outtext("before"); outimage;
+   ! Compiles without warning, but terminates immediately at runtime (Inline: None object);
+   n.v := 1;
+   outtext("after"); outimage;
+end;
